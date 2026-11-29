@@ -2,6 +2,7 @@
 import type { Database } from './database.types'
 import { addDays, daysBetween } from './breeding'
 import { formatDate, relativeDays } from './dates'
+import { formatMoney } from './finances'
 
 type Tables = Database['public']['Tables']
 export type CheeseType = Tables['cheese_types']['Row']
@@ -29,6 +30,54 @@ export function readyDate(madeOn: string, agingDays: number): string {
 export function agingLabel(days: number): string {
   if (!days) return 'fresh'
   return days === 1 ? '1 day' : `${days} days`
+}
+
+/** "$1.50/oz", or '' when no price is set. */
+export function pricePerOzLabel(cents: number | null): string {
+  return cents ? `${formatMoney(cents)}/oz` : ''
+}
+
+/** Ounces of cheese from this much milk at a yield (percent of the milk's weight), to the nearest ounce. */
+export function estimatedWeightOz(gallons: number | null, yieldPct: number | null): number | null {
+  if (!gallons || !yieldPct) return null
+  return Math.round(gallons * LB_PER_GALLON * 16 * (yieldPct / 100))
+}
+
+/** "12 oz", "88 oz (5.5 lb)". */
+export function weightLabel(oz: number): string {
+  const n = +oz.toFixed(1)
+  return oz < 16 ? `${n} oz` : `${n} oz (${+(oz / 16).toFixed(1)} lb)`
+}
+
+/** A make's weight: as weighed, else estimated from its milk and its cheese's yield; null when neither. */
+export function makeWeight(
+  make: Pick<CheeseMake, 'weight_oz' | 'milk_gallons'>,
+  type: Pick<CheeseType, 'yield_pct'> | undefined,
+): { oz: number; estimated: boolean } | null {
+  if (make.weight_oz != null) return { oz: Number(make.weight_oz), estimated: false }
+  const oz = estimatedWeightOz(Number(make.milk_gallons ?? 0), type?.yield_pct != null ? Number(type.yield_pct) : null)
+  return oz ? { oz, estimated: true } : null
+}
+
+/** The yield the weighed makes actually got, to one decimal, or null when none was weighed with its milk noted. */
+export function averageYield(
+  makes: Pick<CheeseMake, 'weight_oz' | 'milk_gallons'>[],
+): { pct: number; count: number } | null {
+  const weighed = makes.filter((m) => m.weight_oz != null && m.milk_gallons != null)
+  if (!weighed.length) return null
+  const cheeseOz = weighed.reduce((sum, m) => sum + Number(m.weight_oz), 0)
+  const milkOz = weighed.reduce((sum, m) => sum + Number(m.milk_gallons) * LB_PER_GALLON * 16, 0)
+  return { pct: Math.round((cheeseOz / milkOz) * 1000) / 10, count: weighed.length }
+}
+
+/** Reads a weight box in ounces: blank is none; "88", "12.5" or "12,5". */
+export function parseOunces(text: string): { ok: true; value: number | null } | { ok: false; message: string } {
+  const t = text.trim().replace(',', '.')
+  if (!t) return { ok: true, value: null }
+  const value = Number(t)
+  if (!/^\d*\.?\d+$/.test(t) || !(value > 0) || value > 16000)
+    return { ok: false, message: 'Weight must be a number of ounces above 0' }
+  return { ok: true, value: Math.round(value * 10) / 10 }
 }
 
 export type MakeStatus = 'fresh' | 'aging' | 'ready' | 'finished'

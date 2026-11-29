@@ -4,7 +4,18 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables'
 import { useCheeseData, useCheeseMutations } from '@/composables/useCheese'
 import { formatDate, todayISO } from '@/lib/dates'
-import { LB_PER_GALLON, STATUS_ICONS, makeStatus, milkLabel, readyLabel, type CheeseMake } from '@/lib/cheese'
+import {
+  LB_PER_GALLON,
+  STATUS_ICONS,
+  makeStatus,
+  makeWeight,
+  milkLabel,
+  pricePerOzLabel,
+  readyLabel,
+  weightLabel,
+  type CheeseMake,
+} from '@/lib/cheese'
+import { formatMoney } from '@/lib/finances'
 import MakeModal from '@/components/cheese/MakeModal.vue'
 
 const today = todayISO()
@@ -17,6 +28,11 @@ const { saveMake } = useCheeseMutations()
 const make = computed(() => data.value.makes.find((m) => m.id === route.params.make))
 const type = computed(() => data.value.types.find((t) => t.id === make.value?.cheese_type_id))
 const status = computed(() => (make.value ? makeStatus(make.value, today) : 'aging'))
+const weight = computed(() => (make.value ? makeWeight(make.value, type.value) : null))
+// What the make is worth at its price per ounce, by its weight or estimated weight.
+const value = computed(() =>
+  weight.value && make.value?.price_per_oz_cents ? Math.round(weight.value.oz * make.value.price_per_oz_cents) : null,
+)
 const backTo = computed(() => (type.value ? `/cheese/types/${type.value.id}` : '/cheese'))
 
 // The form keeps the make it opened with, so it can still close and report a delete once the make is gone.
@@ -114,6 +130,25 @@ function markFinished() {
             </template>
             <span v-else class="text-muted">Not recorded</span>
           </dd>
+          <dt class="text-muted">Price</dt>
+          <dd>
+            {{ pricePerOzLabel(make.price_per_oz_cents) }}
+            <span v-if="!make.price_per_oz_cents" class="text-muted">Not set</span>
+          </dd>
+          <dt class="text-muted">Weight</dt>
+          <dd>
+            <template v-if="weight">
+              {{ weight.estimated ? 'About ' : '' }}{{ weightLabel(weight.oz) }}
+              <span v-if="weight.estimated" class="block text-xs text-muted"
+                >Estimated from the milk at {{ +Number(type!.yield_pct).toFixed(1) }}% yield</span
+              >
+            </template>
+            <span v-else class="text-muted">Not recorded</span>
+          </dd>
+          <template v-if="value">
+            <dt class="text-muted">Value</dt>
+            <dd>{{ weight!.estimated ? 'About ' : '' }}{{ formatMoney(value) }}</dd>
+          </template>
           <template v-if="make.finished_on">
             <dt class="text-muted">Finished</dt>
             <dd>{{ formatDate(make.finished_on) }}</dd>

@@ -117,14 +117,14 @@ isOneToOne: false
                   ]
                 },"cheese_makes": {
                   Row: {
-                    "cheese_type_id": string,"created_at": string,"created_by": string | null,"finished_on": string | null,"herd_id": string,"id": string,"made_on": string,"milk_gallons": number | null,"milk_treatment": string | null,"notes": string | null,"ready_on": string
+                    "cheese_type_id": string,"created_at": string,"created_by": string | null,"finished_on": string | null,"herd_id": string,"id": string,"made_on": string,"milk_gallons": number | null,"milk_treatment": string | null,"notes": string | null,"price_per_oz_cents": number | null,"ready_on": string,"weight_oz": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cheese_type_id": string,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id": string,"id"?: string,"made_on": string,"milk_gallons"?: number | null,"milk_treatment"?: string | null,"notes"?: string | null,"ready_on": string
+                    "cheese_type_id": string,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id": string,"id"?: string,"made_on": string,"milk_gallons"?: number | null,"milk_treatment"?: string | null,"notes"?: string | null,"price_per_oz_cents"?: number | null,"ready_on": string,"weight_oz"?: number | null
                   }
                   Update: {
-                    "cheese_type_id"?: string,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id"?: string,"id"?: string,"made_on"?: string,"milk_gallons"?: number | null,"milk_treatment"?: string | null,"notes"?: string | null,"ready_on"?: string
+                    "cheese_type_id"?: string,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id"?: string,"id"?: string,"made_on"?: string,"milk_gallons"?: number | null,"milk_treatment"?: string | null,"notes"?: string | null,"price_per_oz_cents"?: number | null,"ready_on"?: string,"weight_oz"?: number | null
                   }
                   Relationships: [
                     {
@@ -143,14 +143,14 @@ isOneToOne: false
                   ]
                 },"cheese_types": {
                   Row: {
-                    "aging_days": number,"created_at": string,"created_by": string | null,"herd_id": string,"hidden": boolean,"id": string,"name": string,"sort_order": number
+                    "aging_days": number,"created_at": string,"created_by": string | null,"herd_id": string,"hidden": boolean,"id": string,"name": string,"price_per_oz_cents": number | null,"sort_order": number,"yield_pct": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "aging_days"?: number,"created_at"?: string,"created_by"?: string | null,"herd_id": string,"hidden"?: boolean,"id"?: string,"name": string,"sort_order"?: number
+                    "aging_days"?: number,"created_at"?: string,"created_by"?: string | null,"herd_id": string,"hidden"?: boolean,"id"?: string,"name": string,"price_per_oz_cents"?: number | null,"sort_order"?: number,"yield_pct"?: number | null
                   }
                   Update: {
-                    "aging_days"?: number,"created_at"?: string,"created_by"?: string | null,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"name"?: string,"sort_order"?: number
+                    "aging_days"?: number,"created_at"?: string,"created_by"?: string | null,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"name"?: string,"price_per_oz_cents"?: number | null,"sort_order"?: number,"yield_pct"?: number | null
                   }
                   Relationships: [
                     {

@@ -227,6 +227,162 @@ test('helpers can add a cheese but only owners rename, re-time or hide one', asy
   }
 })
 
+test('an owner sets what a cheese is worth per ounce, and helpers see it', async ({ page, browser, herd }) => {
+  const price = async () =>
+    (
+      await admin
+        .from('cheese_types')
+        .select('price_per_oz_cents')
+        .eq('id', await typeId(herd.id, 'Feta'))
+        .single()
+    ).data?.price_per_oz_cents
+
+  await page.goto('/cheese')
+  const box = page.getByRole('textbox', { name: 'Feta price per ounce' })
+  await box.fill('$1.75')
+  await box.blur()
+  await expect.poll(price).toBe(175)
+
+  // Not money: says so, puts the old price back and saves nothing.
+  await box.fill('lots')
+  await box.blur()
+  await expect(page.getByText('Price must be between $0.01 and $1,000 an ounce')).toBeVisible()
+  await expect(box).toHaveValue('1.75')
+  expect(await price()).toBe(175)
+
+  const helper = await createUser('helper')
+  try {
+    await admin
+      .from('herd_members')
+      .insert({ herd_id: herd.id, user_id: helper.id, role: 'helper', display_name: 'helper', email: helper.email })
+    const ctx = await browser.newContext()
+    await signInContext(ctx, helper)
+    const helperPage = await ctx.newPage()
+    await helperPage.goto('/cheese')
+    await expect(helperPage.getByText('60 days · $1.75/oz')).toBeVisible()
+    await expect(helperPage.getByRole('textbox', { name: 'Feta price per ounce' })).toHaveCount(0)
+    await ctx.close()
+  } finally {
+    await deleteUser(helper)
+  }
+
+  // Clearing the box takes the price off.
+  await box.fill('')
+  await box.blur()
+  await expect.poll(price).toBe(null)
+})
+
+test('a new make starts with its cheese’s price per ounce, which can be changed or cleared', async ({ page, herd }) => {
+  await admin
+    .from('cheese_types')
+    .update({ price_per_oz_cents: 175 })
+    .eq('id', await typeId(herd.id, 'Tomme'))
+  await admin
+    .from('cheese_types')
+    .update({ price_per_oz_cents: 120 })
+    .eq('id', await typeId(herd.id, 'Feta'))
+  const priceOf = async () =>
+    (await admin.from('cheese_makes').select('price_per_oz_cents').eq('herd_id', herd.id).single()).data
+      ?.price_per_oz_cents
+
+  await page.goto(`/cheese/types/${await typeId(herd.id, 'Tomme')}`)
+  await page.getByRole('button', { name: 'New make' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New make' })
+  const box = dialog.getByLabel('Price per ounce')
+  await expect(box).toHaveValue('1.75')
+  await expect(dialog.getByText('Tomme’s', { exact: true })).toBeVisible()
+
+  // Follows the cheese picked, until changed by hand.
+  await dialog.getByRole('combobox', { name: 'Cheese' }).click()
+  await page.getByRole('option', { name: /Feta/ }).click()
+  await expect(box).toHaveValue('1.20')
+  await box.fill('2.25')
+  await dialog.getByRole('combobox', { name: 'Cheese' }).fill('Tom')
+  await page.getByRole('option', { name: /Tomme/ }).click()
+  await expect(box).toHaveValue('2.25')
+  await expect(dialog.getByText('Tomme’s', { exact: true })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+  expect(await priceOf()).toBe(225)
+
+  await page.getByRole('main').getByRole('listitem').first().click()
+  await expect(page.getByText('$2.25/oz')).toBeVisible()
+
+  // Not money: nothing saved.
+  await page.getByRole('button', { name: 'Edit' }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit make' })
+  await expect(edit.getByLabel('Price per ounce')).toHaveValue('2.25')
+  await edit.getByLabel('Price per ounce').fill('free')
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Price must be between $0.01 and $1,000 an ounce')).toBeVisible()
+  expect(await priceOf()).toBe(225)
+
+  // Cleared: no price for this make.
+  await edit.getByLabel('Price per ounce').fill('')
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(edit).toBeHidden()
+  await expect.poll(priceOf).toBe(null)
+  await expect(page.getByText('Not set')).toBeVisible()
+})
+
+test('a make’s weight is estimated from its milk and its cheese’s yield until weighed', async ({ page, herd }) => {
+  const tomme = await typeId(herd.id, 'Tomme')
+  await admin.from('cheese_types').update({ price_per_oz_cents: 200, yield_pct: 10 }).eq('id', tomme)
+
+  // The owner sets Tomme's yield on the main page.
+  await page.goto('/cheese')
+  const yieldBox = page.getByRole('textbox', { name: 'Tomme yield percent' })
+  await expect(yieldBox).toHaveValue('10')
+  await yieldBox.fill('70')
+  await yieldBox.blur()
+  await expect(page.getByText('Yield must be between 1% and 60%')).toBeVisible()
+  await expect(yieldBox).toHaveValue('10')
+  await yieldBox.fill('12.5')
+  await yieldBox.blur()
+  await expect
+    .poll(async () =>
+      Number((await admin.from('cheese_types').select('yield_pct').eq('id', tomme).single()).data?.yield_pct),
+    )
+    .toBe(12.5)
+
+  // 4 gal × 8.6 lb × 16 oz × 12.5% ≈ 69 oz.
+  await page.goto(`/cheese/types/${tomme}`)
+  await page.getByRole('button', { name: 'New make' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New make' })
+  await dialog.getByLabel('Milk used').fill('4')
+  await expect(dialog.getByText('About 69 oz (4.3 lb) from 4 gal at 12.5% yield.')).toBeVisible()
+  await expect(dialog.getByLabel('Weight in ounces')).toHaveAttribute('placeholder', '≈ 69')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('Your weighed makes got')).toHaveCount(0)
+
+  await page.getByRole('main').getByRole('listitem').first().click()
+  await expect(page.getByText('About 69 oz (4.3 lb)')).toBeVisible()
+  await expect(page.getByText('Estimated from the milk at 12.5% yield')).toBeVisible()
+  await expect(page.getByText('About $138.00')).toBeVisible()
+
+  // Weighed: the real weight replaces the estimate.
+  await page.getByRole('button', { name: 'Edit' }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit make' })
+  await edit.getByLabel('Weight in ounces').fill('55')
+  await expect(edit.getByText('About 69 oz')).toHaveCount(0)
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(edit).toBeHidden()
+  await expect(page.getByText('55 oz (3.4 lb)')).toBeVisible()
+  await expect(page.getByText('Estimated from the milk')).toHaveCount(0)
+  await expect(page.getByText('$110.00')).toBeVisible()
+  expect(
+    Number((await admin.from('cheese_makes').select('weight_oz').eq('herd_id', herd.id).single()).data?.weight_oz),
+  ).toBe(55)
+
+  // The cheese's page offers the yield it really got: 55 of 550.4 oz of milk.
+  await page.goto(`/cheese/types/${tomme}`)
+  await expect(page.getByText('Your weighed makes got 10%')).toBeVisible()
+  await page.getByRole('button', { name: 'Use 10%' }).click()
+  await expect(page.getByRole('textbox', { name: 'Tomme yield percent' })).toHaveValue('10')
+  await expect(page.getByRole('button', { name: 'Use 10%' })).toHaveCount(0)
+})
+
 test('a make’s notes can run to 10,000 characters, and the box stops there', async ({ page, herd }) => {
   await page.goto('/cheese')
   await page.getByRole('button', { name: 'New make' }).click()

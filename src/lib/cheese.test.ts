@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  averageYield,
+  estimatedWeightOz,
+  makeWeight,
+  parseOunces,
+  weightLabel,
   agingLabel,
   isReadySoon,
   milkLabel,
@@ -118,5 +123,46 @@ describe('milkLabel', () => {
     expect(milkLabel({ milk_gallons: 4, milk_treatment: null })).toBe('4 gal')
     expect(milkLabel({ milk_gallons: null, milk_treatment: 'raw' })).toBe('raw milk')
     expect(milkLabel({ milk_gallons: null, milk_treatment: null })).toBe('')
+  })
+})
+
+describe('cheese weight', () => {
+  it('estimates ounces from gallons and yield', () => {
+    // 4 gal × 8.6 lb × 16 oz × 16% = 88.064
+    expect(estimatedWeightOz(4, 16)).toBe(88)
+    expect(estimatedWeightOz(null, 16)).toBe(null)
+    expect(estimatedWeightOz(4, null)).toBe(null)
+  })
+
+  it('labels ounces, with pounds from a pound up', () => {
+    expect(weightLabel(12)).toBe('12 oz')
+    expect(weightLabel(88)).toBe('88 oz (5.5 lb)')
+    expect(weightLabel(12.5)).toBe('12.5 oz')
+  })
+
+  it('uses a make’s own weight, else the estimate', () => {
+    expect(makeWeight({ weight_oz: 70, milk_gallons: 4 }, { yield_pct: 16 })).toEqual({ oz: 70, estimated: false })
+    expect(makeWeight({ weight_oz: null, milk_gallons: 4 }, { yield_pct: 16 })).toEqual({ oz: 88, estimated: true })
+    expect(makeWeight({ weight_oz: null, milk_gallons: null }, { yield_pct: 16 })).toBe(null)
+    expect(makeWeight({ weight_oz: null, milk_gallons: 4 }, { yield_pct: null })).toBe(null)
+  })
+
+  it('averages the yield of weighed makes with milk noted, by total weight', () => {
+    expect(
+      averageYield([
+        { weight_oz: 66, milk_gallons: 4 }, // 66 of 550.4 oz
+        { weight_oz: 33, milk_gallons: 2 }, // 33 of 275.2 oz
+        { weight_oz: 50, milk_gallons: null },
+        { weight_oz: null, milk_gallons: 3 },
+      ]),
+    ).toEqual({ pct: 12, count: 2 })
+    expect(averageYield([{ weight_oz: null, milk_gallons: 3 }])).toBe(null)
+  })
+
+  it('reads a weight in ounces', () => {
+    expect(parseOunces('')).toEqual({ ok: true, value: null })
+    expect(parseOunces('12,5')).toEqual({ ok: true, value: 12.5 })
+    expect(parseOunces('lots').ok).toBe(false)
+    expect(parseOunces('0').ok).toBe(false)
   })
 })

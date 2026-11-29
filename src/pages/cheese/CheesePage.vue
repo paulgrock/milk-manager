@@ -4,7 +4,16 @@ import { useToast } from '@nuxt/ui/composables'
 import { useHerd } from '@/composables/useHerd'
 import { useCheeseData, useCheeseMutations } from '@/composables/useCheese'
 import { formatDate, todayISO } from '@/lib/dates'
-import { STATUS_ICONS, agingLabel, isReadySoon, makeStatus, milkLabel, monthlyTotals, readyLabel } from '@/lib/cheese'
+import {
+  STATUS_ICONS,
+  agingLabel,
+  isReadySoon,
+  makeStatus,
+  milkLabel,
+  monthlyTotals,
+  pricePerOzLabel,
+  readyLabel,
+} from '@/lib/cheese'
 import MakeModal from '@/components/cheese/MakeModal.vue'
 import TypeSettings from '@/components/cheese/TypeSettings.vue'
 
@@ -152,7 +161,8 @@ async function addType() {
         <template #header>
           <h2 class="font-semibold">Cheeses we make</h2>
           <p class="text-sm text-muted">
-            How long each usually ages; a new make’s ready date starts from this.
+            How long each usually ages, what it’s worth per ounce, and its yield: how much of the milk’s weight ends up
+            as cheese. A new make’s ready date and price start from these, and its weight is estimated from the yield.
             {{ isOwner ? '' : 'Only owners can rename or hide these.' }}
           </p>
         </template>
@@ -161,7 +171,16 @@ async function addType() {
             <TypeSettings v-if="isOwner" :type="t" />
             <div v-else class="flex flex-wrap items-center gap-3" :class="t.hidden ? 'opacity-60' : ''">
               <span class="flex-1 font-medium">{{ t.name }}</span>
-              <span class="text-sm text-muted">{{ agingLabel(t.aging_days) }}{{ t.hidden ? ' · hidden' : '' }}</span>
+              <span class="text-sm text-muted">{{
+                [
+                  agingLabel(t.aging_days),
+                  pricePerOzLabel(t.price_per_oz_cents),
+                  t.yield_pct != null && `${+Number(t.yield_pct).toFixed(1)}% yield`,
+                  t.hidden && 'hidden',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              }}</span>
             </div>
           </li>
         </ul>

@@ -6,12 +6,16 @@ import { formatDate, todayISO } from '@/lib/dates'
 import {
   MILK_TREATMENT_LABELS,
   agingLabel,
+  estimatedWeightOz,
   parseGallons,
+  parseOunces,
+  weightLabel,
   readyDate,
   type CheeseMake,
   type CheeseType,
   type MilkTreatment,
 } from '@/lib/cheese'
+import { parseMoney } from '@/lib/finances'
 import NotesField from '@/components/NotesField.vue'
 
 // typeId picks the cheese for a new make, as from a cheese type's page.
@@ -28,11 +32,16 @@ const form = reactive({
   readyOn: todayISO(),
   gallons: '',
   treatment: undefined as MilkTreatment | undefined,
+  price: '',
+  // Ounces, once weighed; blank shows an estimate from the milk instead.
+  weight: '',
   notes: '',
   finished: false,
 })
-// The ready date follows the type and made date until it's changed by hand.
+// The ready date follows the type and made date, and the price the type, until changed by hand.
 const readyEdited = ref(false)
+const priceEdited = ref(false)
+const priceText = (cents: number | null | undefined) => (cents ? (cents / 100).toFixed(2) : '')
 
 watch(open, (isOpen) => {
   if (!isOpen) return
@@ -44,14 +53,20 @@ watch(open, (isOpen) => {
     gallons: m?.milk_gallons != null ? String(Number(m.milk_gallons)) : '',
     // A new make starts with the milk the last one used; most farms always do the same.
     treatment: ((m ? m.milk_treatment : data.value.makes[0]?.milk_treatment) ?? undefined) as MilkTreatment | undefined,
+    price: priceText(m?.price_per_oz_cents),
+    weight: m?.weight_oz != null ? String(Number(m.weight_oz)) : '',
     notes: m?.notes ?? '',
     finished: !!m?.finished_on,
   })
   readyEdited.value = !!m
+  priceEdited.value = !!m
   newType.value = undefined
-  // A cheese picked for us may be the same as last time, so the watch below wouldn't fire.
+  // A cheese picked for us may be the same as last time, so the watches below wouldn't fire.
   const picked = !m && data.value.types.find((t) => t.id === form.typeId)
-  if (picked) form.readyOn = readyDate(form.madeOn, picked.aging_days)
+  if (picked) {
+    form.readyOn = readyDate(form.madeOn, picked.aging_days)
+    form.price = priceText(picked.price_per_oz_cents)
+  }
 })
 
 const types = computed(() => data.value.types.filter((t) => !t.hidden || t.id === form.typeId))
@@ -59,11 +74,23 @@ const typeItems = computed(() =>
   types.value.map((t) => ({ label: t.name, value: t.id, suffix: agingLabel(t.aging_days) })),
 )
 const type = computed(() => data.value.types.find((t) => t.id === form.typeId))
+const estimate = computed(() => {
+  const gallons = parseGallons(form.gallons)
+  return gallons.ok
+    ? estimatedWeightOz(gallons.value, type.value?.yield_pct != null ? Number(type.value.yield_pct) : null)
+    : null
+})
 const treatmentItems = Object.entries(MILK_TREATMENT_LABELS).map(([value, label]) => ({ value, label }))
 
 watch([() => form.typeId, () => form.madeOn], () => {
   if (!readyEdited.value && type.value && form.madeOn) form.readyOn = readyDate(form.madeOn, type.value.aging_days)
 })
+watch(
+  () => form.typeId,
+  () => {
+    if (!priceEdited.value && type.value) form.price = priceText(type.value.price_per_oz_cents)
+  },
+)
 
 // A cheese that isn't in the list yet: typed into the dropdown, added here.
 const newType = ref<{ name: string; days: number }>()
@@ -79,6 +106,7 @@ async function addType() {
     form.typeId = created.id
     readyEdited.value = false
     form.readyOn = readyDate(form.madeOn, created.aging_days)
+    if (!priceEdited.value) form.price = ''
     newType.value = undefined
   } catch (e) {
     const message = (e as Error).message
@@ -96,6 +124,11 @@ async function submit() {
     return toast.add({ color: 'error', title: 'Ready date can’t be before the day it was made' })
   const gallons = parseGallons(form.gallons)
   if (!gallons.ok) return toast.add({ color: 'error', title: gallons.message })
+  const price = parseMoney(form.price)
+  if (price === 'invalid' || (price !== null && price > 100000))
+    return toast.add({ color: 'error', title: 'Price must be between $0.01 and $1,000 an ounce' })
+  const weight = parseOunces(form.weight)
+  if (!weight.ok) return toast.add({ color: 'error', title: weight.message })
   try {
     await saveMake.mutateAsync({
       id: props.make?.id,
@@ -105,6 +138,8 @@ async function submit() {
         ready_on: form.readyOn,
         milk_gallons: gallons.value,
         milk_treatment: form.treatment ?? null,
+        price_per_oz_cents: price,
+        weight_oz: weight.value,
         notes: form.notes.trim() || null,
         finished_on: form.finished ? (props.make?.finished_on ?? todayISO()) : null,
       },
@@ -173,6 +208,43 @@ async function onDelete() {
           <UFormField label="Milk" hint="Optional">
             <URadioGroup v-model="form.treatment" :items="treatmentItems" orientation="horizontal" class="pt-1.5" />
           </UFormField>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <UFormField
+            label="Price"
+            :hint="
+              type?.price_per_oz_cents && form.price === priceText(type.price_per_oz_cents)
+                ? `${type.name}’s`
+                : 'Optional'
+            "
+          >
+            <UInput
+              v-model="form.price"
+              inputmode="decimal"
+              placeholder="0.00"
+              class="w-full"
+              aria-label="Price per ounce"
+              @update:model-value="priceEdited = true"
+            >
+              <template #leading><span class="text-sm text-muted">$</span></template>
+              <template #trailing><span class="text-xs text-muted">/oz</span></template>
+            </UInput>
+          </UFormField>
+          <UFormField label="Weight" hint="Optional">
+            <UInput
+              v-model="form.weight"
+              inputmode="decimal"
+              :placeholder="estimate ? `≈ ${estimate}` : ''"
+              class="w-full"
+              aria-label="Weight in ounces"
+            >
+              <template #trailing><span class="text-xs text-muted">oz</span></template>
+            </UInput>
+          </UFormField>
+          <p v-if="estimate && !form.weight" class="col-span-2 -mt-1 text-xs text-muted">
+            About {{ weightLabel(estimate) }} from {{ +Number(form.gallons).toFixed(2) }} gal at
+            {{ +Number(type!.yield_pct).toFixed(1) }}% yield. Weigh it to replace the estimate.
+          </p>
         </div>
         <NotesField v-model="form.notes" />
         <UCheckbox

@@ -2,9 +2,10 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useHerd } from '@/composables/useHerd'
-import { useCheeseData } from '@/composables/useCheese'
+import { useToast } from '@nuxt/ui/composables'
+import { useCheeseData, useCheeseMutations } from '@/composables/useCheese'
 import { formatDate, todayISO } from '@/lib/dates'
-import { STATUS_LABELS, agingLabel, makeStatus, milkLabel } from '@/lib/cheese'
+import { STATUS_LABELS, agingLabel, averageYield, makeStatus, milkLabel } from '@/lib/cheese'
 import MakeModal from '@/components/cheese/MakeModal.vue'
 import TypeSettings from '@/components/cheese/TypeSettings.vue'
 
@@ -17,6 +18,17 @@ const type = computed(() => data.value.types.find((t) => t.id === route.params.t
 // Every make of this cheese, newest first. Notes wait for the make's own page.
 const makes = computed(() => data.value.makes.filter((m) => m.cheese_type_id === type.value?.id))
 const STATUS_COLORS = { fresh: 'primary', ready: 'primary', aging: 'neutral', finished: 'neutral' } as const
+
+// What this cheese has really yielded, from makes that were weighed and had their milk noted.
+const actualYield = computed(() => averageYield(makes.value))
+const toast = useToast()
+const { saveType } = useCheeseMutations()
+function useActualYield() {
+  saveType.mutate(
+    { id: type.value!.id, values: { name: type.value!.name, yield_pct: actualYield.value!.pct } },
+    { onError: (e) => toast.add({ color: 'error', title: 'Could not save', description: e.message }) },
+  )
+}
 
 const modalOpen = ref(false)
 </script>
@@ -66,9 +78,32 @@ const modalOpen = ref(false)
     <UCard v-if="isOwner">
       <template #header>
         <h2 class="font-semibold">Settings</h2>
-        <p class="text-sm text-muted">How long it usually ages; a new make’s ready date starts from this.</p>
+        <p class="text-sm text-muted">
+          How long it usually ages, its price per ounce, and its yield. A new make starts from these, and its weight is
+          estimated from the yield.
+        </p>
       </template>
       <TypeSettings :type="type" />
+      <div
+        v-if="actualYield"
+        class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-elevated/50 px-3 py-2 text-sm"
+      >
+        <p class="flex-1 min-w-48">
+          Your weighed makes got <strong>{{ actualYield.pct }}%</strong>
+          <span class="text-muted">
+            ({{ actualYield.count === 1 ? '1 make' : `${actualYield.count} makes` }} with milk and weight noted)</span
+          >
+        </p>
+        <UButton
+          v-if="actualYield.pct !== Number(type.yield_pct)"
+          size="xs"
+          variant="soft"
+          :loading="saveType.isPending.value"
+          @click="useActualYield"
+        >
+          Use {{ actualYield.pct }}%
+        </UButton>
+      </div>
     </UCard>
 
     <MakeModal v-model:open="modalOpen" :type-id="type.id" />

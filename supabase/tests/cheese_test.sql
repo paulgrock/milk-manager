@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(16);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'owner@example.com'),
@@ -21,6 +21,18 @@ select results_eq(
   $$ select name, aging_days::int from cheese_types order by sort_order $$,
   $$ values ('Chèvre', 0), ('Mozzarella', 0), ('Valençay', 30), ('Feta', 60), ('Tomme', 120), ('Cheddar', 180) $$,
   'a new herd starts with the farm''s cheeses'
+);
+
+select results_eq(
+  $$ select name, yield_pct from cheese_types order by sort_order $$,
+  $$ values ('Chèvre', 16.0), ('Mozzarella', 11.0), ('Valençay', 12.0), ('Feta', 14.0), ('Tomme', 10.0), ('Cheddar', 10.0) $$,
+  'the farm''s cheeses start with rough yields'
+);
+
+select throws_ok(
+  $$ insert into cheese_makes (herd_id, cheese_type_id, made_on, ready_on, weight_oz)
+     select herd_id, id, '2026-10-30', '2026-10-30', 0 from cheese_types where name = 'Chèvre' $$,
+  '23514', null, 'a make''s weight is above zero'
 );
 
 select lives_ok($$
