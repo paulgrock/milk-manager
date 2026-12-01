@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   averageYield,
+  cheeseValueSummary,
+  type CheeseMake,
+  type CheeseType,
   estimatedWeightOz,
   makeWeight,
   parseOunces,
@@ -164,5 +167,88 @@ describe('cheese weight', () => {
     expect(parseOunces('12,5')).toEqual({ ok: true, value: 12.5 })
     expect(parseOunces('lots').ok).toBe(false)
     expect(parseOunces('0').ok).toBe(false)
+  })
+})
+
+describe('cheeseValueSummary', () => {
+  const type = (id: string, name: string, yield_pct: number | null = null) =>
+    ({ id, name, yield_pct, price_per_oz_cents: null }) as CheeseType
+  const make = (over: Partial<CheeseMake>) =>
+    ({
+      id: Math.random().toString(),
+      cheese_type_id: 'feta',
+      made_on: '2026-10-01',
+      finished_on: null,
+      weight_oz: null,
+      milk_gallons: null,
+      price_per_oz_cents: null,
+      ...over,
+    }) as CheeseMake
+  const types = [type('feta', 'Feta', 10), type('chevre', 'Chèvre')]
+
+  it('values weighed and estimated makes, and counts what it could not value', () => {
+    const s = cheeseValueSummary(
+      types,
+      [
+        // Weighed: 20 oz at $2.00.
+        make({ cheese_type_id: 'chevre', weight_oz: 20, price_per_oz_cents: 200, made_on: '2026-09-05' }),
+        // Estimated: 2 gal × 8.6 lb × 16 oz × 10% = 28 oz at $3.00, finished.
+        make({ milk_gallons: 2, price_per_oz_cents: 300, finished_on: '2026-10-20' }),
+        // Weighed but no price.
+        make({ weight_oz: 12 }),
+        // No weight at all: chèvre has no yield.
+        make({ cheese_type_id: 'chevre', milk_gallons: 1, price_per_oz_cents: 200 }),
+        // Last year, still on hand: 10 oz at $1.00.
+        make({ made_on: '2025-12-01', weight_oz: 10, price_per_oz_cents: 100 }),
+      ],
+      2026,
+    )
+    expect(s.made).toEqual({
+      cents: 4000 + 8400,
+      oz: 60,
+      makes: 4,
+      estimated: 1,
+      valueEstimated: true,
+      unpriced: 1,
+      unweighed: 1,
+    })
+    expect(s.onHand).toEqual({
+      cents: 4000 + 1000,
+      oz: 42,
+      makes: 4,
+      estimated: 0,
+      valueEstimated: false,
+      unpriced: 1,
+      unweighed: 1,
+    })
+    expect(s.byType.map((t) => [t.type.name, t.cents, t.oz, t.makes])).toEqual([
+      ['Feta', 8400, 40, 2],
+      ['Chèvre', 4000, 20, 2],
+    ])
+    expect(s.byMonth.map((m) => [m.month, m.cents, m.makes])).toEqual([
+      [10, 8400, 3],
+      [9, 4000, 1],
+    ])
+  })
+
+  it('marks a value as estimated only when an estimated weight went into it', () => {
+    const s = cheeseValueSummary(
+      types,
+      [make({ weight_oz: 10, price_per_oz_cents: 100 }), make({ milk_gallons: 2 })],
+      2026,
+    )
+    expect(s.made).toMatchObject({ cents: 1000, estimated: 1, valueEstimated: false })
+  })
+
+  it('is empty for a year with no makes', () => {
+    const s = cheeseValueSummary(
+      types,
+      [make({ made_on: '2025-03-01', weight_oz: 5, finished_on: '2025-04-01' })],
+      2026,
+    )
+    expect(s.made.makes).toBe(0)
+    expect(s.onHand.makes).toBe(0)
+    expect(s.byType).toEqual([])
+    expect(s.byMonth).toEqual([])
   })
 })
