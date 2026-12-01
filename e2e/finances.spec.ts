@@ -25,6 +25,8 @@ async function addEntry(
 test('records income and expenses and totals the year', async ({ page, herd }) => {
   await page.goto('/finances')
   await expect(page.getByText(`No income or expenses in ${year} yet.`)).toBeVisible()
+  // A herd that hasn't made cheese gets no cheese card.
+  await expect(page.getByRole('heading', { name: 'Cheese' })).toHaveCount(0)
 
   await addEntry(page, 'Expense', { amount: '120.50', what: 'Alfalfa pellets', party: 'Feed store' })
   await addEntry(page, 'Expense', { category: 'Vet and medicine', amount: '$85' })
@@ -160,4 +162,56 @@ test('helpers see no finances at all', async ({ browser, herd }) => {
   } finally {
     await deleteUser(helper)
   }
+})
+
+test('the cheese card values the year’s makes and what’s on hand, by cheese and by month', async ({ page, herd }) => {
+  const typeId = async (name: string) =>
+    (await admin.from('cheese_types').select('id').eq('herd_id', herd.id).eq('name', name).single()).data!.id
+  const [chevre, feta, tomme] = await Promise.all([typeId('Chèvre'), typeId('Feta'), typeId('Tomme')])
+  await admin.from('cheese_types').update({ yield_pct: 10, price_per_oz_cents: 300 }).eq('id', feta)
+  const make = (cheese_type_id: string, made_on: string, values: object) => ({
+    herd_id: herd.id,
+    cheese_type_id,
+    made_on,
+    ready_on: made_on,
+    ...values,
+  })
+  await admin.from('cheese_makes').insert([
+    // Weighed: 20 oz at $2.00 = $40.
+    make(chevre, `${year}-01-10`, { weight_oz: 20, price_per_oz_cents: 200 }),
+    // Estimated from 2 gal at 10%: 28 oz at $3.00 = $84; eaten already.
+    make(feta, `${year}-02-05`, { milk_gallons: 2, price_per_oz_cents: 300, finished_on: `${year}-02-20` }),
+    // Weighed, no price.
+    make(tomme, `${year}-02-20`, { weight_oz: 12 }),
+    // Last year's, still in the cave: 10 oz at $1.00.
+    make(chevre, `${year - 1}-11-01`, { weight_oz: 10, price_per_oz_cents: 100 }),
+  ])
+  await admin.from('finance_entries').insert({
+    herd_id: herd.id,
+    kind: 'income',
+    category: 'cheese_sale',
+    occurred_on: `${year}-03-01`,
+    amount_cents: 5000,
+  })
+
+  await page.goto('/finances')
+  await expect(page.getByRole('heading', { name: 'Cheese' })).toBeVisible()
+  await expect(page.getByText('Not counted in profit')).toBeVisible()
+  await expect(page.getByTestId('cheese-made')).toHaveText(`Made in ${year}~$124.0060 oz · 3 makes`)
+  await expect(page.getByTestId('cheese-on-hand')).toHaveText('On hand now$50.0042 oz · 3 makes')
+  // Only the sale counts as income.
+  await expect(page.getByText(`Cheese sales recorded ${year}$50.00`)).toBeVisible()
+  await expect(page.getByText(`Profit ${year}`).locator('..')).toContainText('$50.00')
+
+  const rows = page.getByRole('listitem').filter({ hasText: / oz · / })
+  await expect(rows).toHaveText([
+    /^Feta~\$84\.0028 oz · 1 make\$3\.00\/oz$/,
+    /^Chèvre\$40\.0020 oz · 1 make$/,
+    /^TommeNo price12 oz · 1 make$/,
+  ])
+  await expect(page.getByText('~ 1 of 3 makes estimated from their milk. 1 make has no price.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Set prices and yields' })).toHaveAttribute('href', '/cheese')
+
+  await page.getByRole('tab', { name: 'By month' }).click()
+  await expect(rows).toHaveText([/^February~\$84\.0040 oz · 2 makes$/, /^January\$40\.0020 oz · 1 make$/])
 })

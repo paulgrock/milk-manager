@@ -161,3 +161,88 @@ export function parseGallons(text: string): { ok: true; value: number | null } |
     return { ok: false, message: 'Gallons must be a number above 0' }
   return { ok: true, value: Math.round(value * 100) / 100 }
 }
+
+export interface ValueTotal {
+  /** Value of the makes that have both a weight and a price. */
+  cents: number
+  /** Ounces of every make with a weight, priced or not. */
+  oz: number
+  makes: number
+  /** Makes whose weight is estimated from their milk. */
+  estimated: number
+  /** Some of the value comes from an estimated weight. */
+  valueEstimated: boolean
+  /** Makes with a weight but no price. */
+  unpriced: number
+  /** Makes with no weight: not weighed, and no milk or no yield to estimate from. */
+  unweighed: number
+}
+
+const emptyTotal = (): ValueTotal => ({
+  cents: 0,
+  oz: 0,
+  makes: 0,
+  estimated: 0,
+  valueEstimated: false,
+  unpriced: 0,
+  unweighed: 0,
+})
+
+function addTo(total: ValueTotal, make: CheeseMake, type: CheeseType | undefined) {
+  total.makes += 1
+  const weight = makeWeight(make, type)
+  if (!weight) {
+    total.unweighed += 1
+    return
+  }
+  total.oz += weight.oz
+  if (weight.estimated) total.estimated += 1
+  if (!make.price_per_oz_cents) total.unpriced += 1
+  else {
+    total.cents += Math.round(weight.oz * make.price_per_oz_cents)
+    if (weight.estimated) total.valueEstimated = true
+  }
+}
+
+export interface CheeseValueSummary {
+  /** Makes made in the year, finished or not. */
+  made: ValueTotal
+  /** Makes not finished yet, from any year. */
+  onHand: ValueTotal
+  /** The year's makes by cheese, most valuable first. */
+  byType: (ValueTotal & { type: CheeseType })[]
+  /** The year's makes by month made, newest first; only months with makes. */
+  byMonth: (ValueTotal & { month: number })[]
+}
+
+/** What the cheese made in a year is worth, what's on hand now, and the year by cheese and by month. */
+export function cheeseValueSummary(types: CheeseType[], makes: CheeseMake[], year: number): CheeseValueSummary {
+  const typeById = new Map(types.map((t) => [t.id, t]))
+  const made = emptyTotal()
+  const onHand = emptyTotal()
+  const byType = new Map<string, ValueTotal & { type: CheeseType }>()
+  const byMonth = new Map<number, ValueTotal & { month: number }>()
+  for (const m of makes) {
+    const type = typeById.get(m.cheese_type_id)
+    if (!m.finished_on) addTo(onHand, m, type)
+    if (Number(m.made_on.slice(0, 4)) !== year) continue
+    addTo(made, m, type)
+    if (type) {
+      const t = byType.get(type.id) ?? { ...emptyTotal(), type }
+      addTo(t, m, type)
+      byType.set(type.id, t)
+    }
+    const month = Number(m.made_on.slice(5, 7))
+    const mt = byMonth.get(month) ?? { ...emptyTotal(), month }
+    addTo(mt, m, type)
+    byMonth.set(month, mt)
+  }
+  return {
+    made,
+    onHand,
+    byType: [...byType.values()].sort(
+      (a, b) => b.cents - a.cents || b.oz - a.oz || a.type.name.localeCompare(b.type.name),
+    ),
+    byMonth: [...byMonth.values()].sort((a, b) => b.month - a.month),
+  }
+}
