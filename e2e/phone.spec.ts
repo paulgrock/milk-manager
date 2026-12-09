@@ -23,6 +23,34 @@ test('main pages fit a phone screen', async ({ page, owner, herd }) => {
     })
     .select('id')
     .single()
+  const { data: oils } = await admin.from('soap_oils').select('id, name').eq('herd_id', herd.id).limit(2)
+  const { data: recipe } = await admin
+    .from('soap_recipes')
+    .insert({
+      herd_id: herd.id,
+      name: 'Lavender oatmeal goat milk with honey',
+      ingredients: [
+        ...oils!.map((o) => ({ oil_id: o.id, name: o.name, grams: 500 })),
+        { oil_id: null, name: 'Lavender and peppermint essential oil blend', grams: 30 },
+      ],
+      lye_grams: 150,
+      steps: 'A long step about freezing the milk into cubes so it doesn’t scorch when the lye goes in',
+    })
+    .select()
+    .single()
+  const { data: soapMake } = await admin
+    .from('soap_makes')
+    .insert({
+      herd_id: herd.id,
+      soap_recipe_id: recipe!.id,
+      made_on: isoDate(-2),
+      ready_on: isoDate(40),
+      ingredients: recipe!.ingredients,
+      lye_grams: 150,
+      superfat_pct: 5,
+    })
+    .select('id')
+    .single()
 
   for (const path of [
     '/',
@@ -35,6 +63,11 @@ test('main pages fit a phone screen', async ({ page, owner, herd }) => {
     '/cheese',
     `/cheese/types/${feta!.id}`,
     `/cheese/makes/${make!.id}`,
+    '/soap',
+    `/soap/recipes/${recipe!.id}`,
+    `/soap/recipes/${recipe!.id}/edit`,
+    '/soap/recipes/new',
+    `/soap/makes/${soapMake!.id}`,
     '/breeding/adoptions',
     '/breeding',
     `/breeding/kidding?doe=${goat.id}`,

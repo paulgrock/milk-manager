@@ -161,6 +161,34 @@ reservations on the doe's page, and registration-transfer paperwork.
 
 Milk entry also has a **milking order**, set by anyone in the herd, so the list follows the milking stand.
 
+## 15. Soap (planned)
+
+A Soap section beside Cheese, shaped the same way. A **soap recipe** takes the place of a cheese type: ingredients in
+grams, steps, a usual **batch size**, **superfat** (5% to start), **cure time** (42 days to start), usual bars per
+batch and **price per bar**. Only owners create, edit or hide recipes; a recipe with makes can be hidden, not deleted.
+Recipes pick their **oils** from one farm list (about ten, entered by hand) with SAP values for sodium hydroxide
+only, each matched to Bramble Berry's lye calculator and noting where it came from. Anyone adds an oil; only owners
+change a SAP value. Fragrance, colorants and additives are ingredients that take no lye. The farm has one **lye
+purity** setting, 97% to start, like Bramble Berry.
+The soaper types the lye amount; a **lye check** works out what the oils, superfat and purity say it should be and
+warns when the two are more than 1% apart, without blocking the save
+(`docs/adr/0002-soap-lye-is-checked-not-calculated.md`).
+A **soap make** records its recipe and batch size, and its own **ingredients as made**, copied from the recipe and scaled
+to the batch. Editing the recipe later leaves old makes alone. It also records **milk used** (grams, blank for soap without
+milk), **bars** (estimated, then counted), price per bar, notes, a ready date (make date plus cure time, editable) and
+Finished. `/soap` lists makes coming ready this week grouped by recipe, plus the recipe list; a recipe page shows the
+whole recipe with its lye check, then its makes; a make page shows its details with Edit and Mark finished. Ready dates
+show on Today and the calendar under a Soap filter; Finances gets a Soap sales category, and later a soap value card.
+Saving needs signal. Terms are in `GLOSSARY.md`.
+
+Built in three PRs:
+1. **Core** (on `soap-plan`, with the plan commits): migrations for oils, soap recipes, soap makes (ingredients as made
+   kept on the make) and the lye purity setting; the lye check and batch scaling, unit-tested against the two Bramble
+   Berry mixes in `docs/soap-oils.md`; the `/soap`, recipe and make pages and their forms; a Soap nav section; the
+   farm's 10 oils from `docs/soap-oils.md`; Playwright tests.
+2. **Connections**: soap ready dates on Today and the calendar (Soap filter), and a Soap sales category in Finances.
+3. **Soap value card** on Finances (bars × price per bar), like the cheese one. Can wait.
+
 ## Whole-app review (2026-10-31)
 
 Reviewed after Cheese went live: bundle sizes, unused code and packages, repeated code, data loading, offline

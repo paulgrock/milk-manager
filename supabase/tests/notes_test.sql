@@ -16,8 +16,8 @@ select is(
   (select count(*)::int from pg_constraint
    where contype = 'c' and connamespace = 'public'::regnamespace
      and pg_get_constraintdef(oid) ~ 'length\(notes?\) <= 10000'),
-  18,
-  'all 18 notes fields have the limit'
+  19,
+  'all 19 notes fields have the limit'
 );
 
 select * from finish();

@@ -405,14 +405,14 @@ isOneToOne: false
                   ]
                 },"herds": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"logo": string | null,"name": string,"weight_unit": Database["public"]['Enums']["weight_unit"]
+                    "created_at": string,"created_by": string | null,"id": string,"logo": string | null,"lye_purity_pct": number,"name": string,"weight_unit": Database["public"]['Enums']["weight_unit"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"logo"?: string | null,"name": string,"weight_unit"?: Database["public"]['Enums']["weight_unit"]
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"logo"?: string | null,"lye_purity_pct"?: number,"name": string,"weight_unit"?: Database["public"]['Enums']["weight_unit"]
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"logo"?: string | null,"name"?: string,"weight_unit"?: Database["public"]['Enums']["weight_unit"]
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"logo"?: string | null,"lye_purity_pct"?: number,"name"?: string,"weight_unit"?: Database["public"]['Enums']["weight_unit"]
                   }
                   Relationships: [
                     
@@ -691,6 +691,72 @@ isOneToOne: false
       referencedColumns: ["id","herd_id"]
     }
                   ]
+                },"soap_makes": {
+                  Row: {
+                    "bars": number | null,"bars_estimate": number | null,"created_at": string,"created_by": string | null,"finished_on": string | null,"herd_id": string,"id": string,"ingredients": NonNullable<Json>,"lye_grams": number,"made_on": string,"milk_grams": number | null,"notes": string | null,"price_per_bar_cents": number | null,"ready_on": string,"soap_recipe_id": string,"superfat_pct": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bars"?: number | null,"bars_estimate"?: number | null,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id": string,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_grams": number,"made_on": string,"milk_grams"?: number | null,"notes"?: string | null,"price_per_bar_cents"?: number | null,"ready_on": string,"soap_recipe_id": string,"superfat_pct": number
+                  }
+                  Update: {
+                    "bars"?: number | null,"bars_estimate"?: number | null,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id"?: string,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_grams"?: number,"made_on"?: string,"milk_grams"?: number | null,"notes"?: string | null,"price_per_bar_cents"?: number | null,"ready_on"?: string,"soap_recipe_id"?: string,"superfat_pct"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "soap_makes_herd_id_fkey"
+      columns: ["herd_id"]
+isOneToOne: false
+      referencedRelation: "herds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "soap_makes_soap_recipe_id_herd_id_fkey"
+      columns: ["soap_recipe_id","herd_id"]
+isOneToOne: false
+      referencedRelation: "soap_recipes"
+      referencedColumns: ["id","herd_id"]
+    }
+                  ]
+                },"soap_oils": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"herd_id": string,"hidden": boolean,"id": string,"name": string,"sap_naoh": number | null,"sap_source": string | null,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"herd_id": string,"hidden"?: boolean,"id"?: string,"name": string,"sap_naoh"?: number | null,"sap_source"?: string | null,"sort_order"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"name"?: string,"sap_naoh"?: number | null,"sap_source"?: string | null,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "soap_oils_herd_id_fkey"
+      columns: ["herd_id"]
+isOneToOne: false
+      referencedRelation: "herds"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"soap_recipes": {
+                  Row: {
+                    "bars_per_batch": number | null,"created_at": string,"created_by": string | null,"cure_days": number,"herd_id": string,"hidden": boolean,"id": string,"ingredients": NonNullable<Json>,"lye_grams": number,"name": string,"price_per_bar_cents": number | null,"steps": string | null,"superfat_pct": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id": string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_grams": number,"name": string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
+                  }
+                  Update: {
+                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_grams"?: number,"name"?: string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "soap_recipes_herd_id_fkey"
+      columns: ["herd_id"]
+isOneToOne: false
+      referencedRelation: "herds"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"treatments": {
                   Row: {
                     "created_at": string,"created_by": string | null,"dose": string | null,"ended_on": string | null,"goat_id": string,"herd_id": string,"id": string,"lot_number": string | null,"medication": string,"milk_withdrawal_days": number,"notes": string | null,"reason": string | null,"route": Database["public"]['Enums']["treatment_route"] | null,"started_on": string
@@ -772,6 +838,7 @@ isOneToOne: false
 "created_by": string | null,
 "id": string,
 "logo": string | null,
+"lye_purity_pct": number,
 "name": string,
 "weight_unit": Database["public"]['Enums']["weight_unit"]
             }
@@ -844,6 +911,9 @@ isOneToOne: false
                            },
 "slugify":
 { Args: { "value": string }; Returns: string
+                           },
+"soap_ingredients_valid":
+{ Args: { "items": Json }; Returns: boolean
                            },
 "storage_path_herd":
 { Args: { "path": string }; Returns: string
