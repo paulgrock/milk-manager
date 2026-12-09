@@ -181,6 +181,14 @@ whole recipe with its lye check, then its makes; a make page shows its details w
 show on Today and the calendar under a Soap filter; Finances gets a Soap sales category, and later a soap value card.
 Saving needs signal. Terms are in `GLOSSARY.md`.
 
+Built in three PRs:
+1. **Core** (on `soap-plan`, with the plan commits): migrations for oils, soap recipes, soap makes (ingredients as made
+   kept on the make) and the lye purity setting; the lye check and batch scaling, unit-tested against the two Bramble
+   Berry mixes in `docs/soap-oils.md`; the `/soap`, recipe and make pages and their forms; a Soap nav section; the
+   farm's 10 oils from `docs/soap-oils.md`; Playwright tests.
+2. **Connections**: soap ready dates on Today and the calendar (Soap filter), and a Soap sales category in Finances.
+3. **Soap value card** on Finances (bars × price per bar), like the cheese one. Can wait.
+
 ## Whole-app review (2026-10-31)
 
 Reviewed after Cheese went live: bundle sizes, unused code and packages, repeated code, data loading, offline
