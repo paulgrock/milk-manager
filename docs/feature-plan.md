@@ -166,11 +166,13 @@ Milk entry also has a **milking order**, set by anyone in the herd, so the list 
 A Soap section beside Cheese, shaped the same way. A **soap recipe** takes the place of a cheese type: ingredients in
 grams, steps, a usual **batch size**, **superfat** (5% to start), **cure time** (42 days to start), usual bars per
 batch and **price per bar**. Only owners create, edit or hide recipes; a recipe with makes can be hidden, not deleted.
-Recipes pick their **oils** from one farm list with SAP values (sodium hydroxide only), seeded from soap-calc's
-MIT-licensed `oils.json` after spot-checking it against SoapCalc.net. Anyone adds an oil; only owners change a SAP
-value. Fragrance, colorants and additives are ingredients that take no lye.
-The soaper types the lye amount; a **lye check** works out what the oils say it should be and warns when the two are
-more than about 2% apart, without blocking the save (`docs/adr/0002-soap-lye-is-checked-not-calculated.md`).
+Recipes pick their **oils** from one farm list (about ten, entered by hand) with SAP values for sodium hydroxide
+only, each matched to Bramble Berry's lye calculator and noting where it came from. Anyone adds an oil; only owners
+change a SAP value. Fragrance, colorants and additives are ingredients that take no lye. The farm has one **lye
+purity** setting, 97% to start, like Bramble Berry.
+The soaper types the lye amount; a **lye check** works out what the oils, superfat and purity say it should be and
+warns when the two are more than 1% apart, without blocking the save
+(`docs/adr/0002-soap-lye-is-checked-not-calculated.md`).
 A **soap make** records its recipe and batch size, and its own **ingredients as made**, copied from the recipe and scaled
 to the batch. Editing the recipe later leaves old makes alone. It also records **milk used** (grams, blank for soap without
 milk), **bars** (estimated, then counted), price per bar, notes, a ready date (make date plus cure time, editable) and
