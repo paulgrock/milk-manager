@@ -7,7 +7,7 @@ Records for a dairy goat herd: the goats, their milk, breeding and care, and wha
 ### Cheese
 
 **Make**:
-One session of making a single cheese type on one day, from milk in, to cheese out.
+One session of making a single cheese type, or a single soap recipe, on one day. Cheese and soap each have their own makes.
 _Avoid_: Batch, wheel, lot
 
 **Cheese type**:
@@ -19,7 +19,7 @@ How long a cheese type usually ages before it's ready, in days; zero for fresh c
 _Avoid_: Cure time, ripening period
 
 **Ready date**:
-The day a make is expected to be ready to eat or sell: the make date plus its type's aging time, unless changed for that make.
+The day a make is expected to be ready to use or sell: the make date plus its cheese type's aging time or its soap recipe's cure time, unless changed for that make.
 _Avoid_: Done date, due date
 
 **Fresh**:
@@ -27,8 +27,54 @@ A make that's ready the day it's made (its ready date is its make date), such as
 _Avoid_: Unaged
 
 **Finished**:
-A make that has all been eaten, sold or given away.
+A make that has all been used, sold or given away.
 _Avoid_: Closed, archived, used up
+
+### Soap
+
+**Soap recipe**:
+A soap the farm makes, such as lavender oatmeal: its ingredients and amounts, its steps, and its usual cure time. It's to soap what a cheese type is to cheese. The farm keeps its own list and adds to it.
+_Avoid_: Soap type, formula, scent
+
+**Ingredients as made**:
+The ingredients and amounts a soap make actually used. They're copied from its recipe when the make is recorded, scaled to its batch size, and can be changed for that make. Changing the recipe later leaves them as they were.
+_Avoid_: Make recipe, snapshot
+
+**Batch size**:
+The total weight of oils and fats in a soap make. A recipe has a usual batch size; a make can be bigger or smaller, and its other amounts scale with it.
+_Avoid_: Batch weight, yield
+
+**Oil**:
+An oil or fat that soap is made from, such as olive oil or lard, with its SAP value. The farm keeps one list of oils that all its recipes use. Fragrances, colorants and additives are ingredients too, but they aren't oils and take no lye.
+_Avoid_: Base oil, fat (on its own)
+
+**Bars**:
+How many bars a soap make is cut into. A make starts with an estimate from its recipe's usual bars per batch, scaled to its batch size, which is replaced once the bars are cut.
+_Avoid_: Pieces, units, yield
+
+**Price per bar**:
+What one bar of a soap recipe sells for. A new make starts at its recipe's price, which can be changed for that make.
+_Avoid_: Bar price, unit price
+
+**Cure time**:
+How long a soap recipe usually cures after it's made before it's ready, in days.
+_Avoid_: Aging time, drying time
+
+**Milk used**:
+How much of the herd's milk a soap make used in place of water, by weight. Left blank for soap made without milk.
+_Avoid_: Liquid, milk gallons
+
+**SAP value**:
+How much lye (sodium hydroxide) it takes to turn a given weight of one oil into soap. The farm's soap uses sodium hydroxide only. A recipe's oils and their SAP values give the lye it should need.
+_Avoid_: Saponification number, lye factor
+
+**Superfat**:
+How much less lye a soap recipe uses than its oils would take, as a percent (usually around 5%), so some oil is left in the bar unsaponified. The lye check allows for it.
+_Avoid_: Lye discount, excess fat
+
+**Lye check**:
+Comparing the lye amount written in a recipe with what its oils' SAP values say it should need, and flagging it when the two are far apart. The written amount is still the one used.
+_Avoid_: Lye calculator, lye calc
 
 ### Chores
 
