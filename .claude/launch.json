@@ -20,6 +20,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--", "--host"],
       "port": 5173
+    },
+    {
+      "name": "farm-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "/Users/paulgrock/Code/www-birdseyefarm", "run", "dev"],
+      "port": 4321
     }
   ]
 }
