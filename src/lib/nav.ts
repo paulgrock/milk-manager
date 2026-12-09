@@ -15,6 +15,7 @@ export const SECTIONS: Section[] = [
   { label: 'Goats', icon: 'i-lucide-list', to: '/goats' },
   { label: 'Chores', icon: 'i-lucide-list-checks', to: '/chores' },
   { label: 'Cheese', icon: 'i-lucide-cylinder', to: '/cheese' },
+  { label: 'Soap', icon: 'i-lucide-soap-dispenser-droplet', to: '/soap' },
   { label: 'Breeding', icon: 'i-lucide-heart', to: '/breeding' },
   { label: 'Health', icon: 'i-lucide-stethoscope', to: '/health' },
   { label: 'Calendar', icon: 'i-lucide-calendar', to: '/calendar' },
