@@ -55,6 +55,8 @@ function fill(isOpen: boolean) {
 
 // Deposits and adoptions are kept in step with Adoptions by the database.
 const fromSales = computed(() => !!props.entry?.reservation_id || !!props.entry?.sale_id)
+// Money Manager owns an imported entry's date, amount, kind and payee (docs/adr/0002).
+const fromBank = computed(() => !!props.entry?.source_feed)
 
 const kindOptions = [
   { label: 'Expense', value: 'expense' },
@@ -113,20 +115,36 @@ async function onDelete() {
         title="Recorded from Adoptions"
         description="This is a deposit or adoption. Change it under Breeding, Adoptions, so the two stay in step."
       />
+      <UAlert
+        v-if="fromBank"
+        class="mb-3"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-landmark"
+        title="Imported from Money Manager"
+        description="Its date, amount and payee come from the bank. Change them in Money Manager, then import again."
+      />
       <form id="entry-form" class="space-y-3" @submit.prevent="submit">
         <fieldset :disabled="fromSales" class="space-y-3">
           <div class="grid grid-cols-2 gap-3">
             <UFormField label="Type">
-              <USelect v-model="form.kind" :items="kindOptions" class="w-full" />
+              <USelect v-model="form.kind" :items="kindOptions" :disabled="fromBank" class="w-full" />
             </UFormField>
             <UFormField label="Category">
               <USelect v-model="form.category" :items="categoryOptions" class="w-full" />
             </UFormField>
             <UFormField label="Date" required>
-              <UInput v-model="form.occurred_on" type="date" required class="w-full" />
+              <UInput v-model="form.occurred_on" type="date" required :disabled="fromBank" class="w-full" />
             </UFormField>
             <UFormField label="Amount" required>
-              <UInput v-model="form.amount" inputmode="decimal" placeholder="0.00" required class="w-full">
+              <UInput
+                v-model="form.amount"
+                inputmode="decimal"
+                placeholder="0.00"
+                required
+                :disabled="fromBank"
+                class="w-full"
+              >
                 <template #leading><span class="text-muted">$</span></template>
               </UInput>
             </UFormField>
@@ -141,7 +159,7 @@ async function onDelete() {
           </UFormField>
           <div class="grid grid-cols-2 gap-3">
             <UFormField :label="form.kind === 'income' ? 'From' : 'Paid to'">
-              <UInput v-model="form.party" maxlength="100" class="w-full" />
+              <UInput v-model="form.party" maxlength="100" :disabled="fromBank" class="w-full" />
             </UFormField>
             <UFormField label="Goat" hint="Optional">
               <HerdGoatPicker v-model="form.goat_id" sex="any" include-former />
@@ -153,7 +171,9 @@ async function onDelete() {
     </template>
     <template #footer>
       <div class="flex gap-2 w-full">
-        <UButton v-if="entry && !fromSales" color="error" variant="ghost" @click="onDelete">Delete</UButton>
+        <UButton v-if="entry && !fromSales && !fromBank" color="error" variant="ghost" @click="onDelete"
+          >Delete</UButton
+        >
         <UButton class="ms-auto" color="neutral" variant="ghost" @click="open = false">Cancel</UButton>
         <UButton v-if="fromSales" to="/breeding/adoptions">Go to Adoptions</UButton>
         <UButton v-else type="submit" form="entry-form" :loading="save.isPending.value">Save</UButton>

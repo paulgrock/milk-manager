@@ -158,6 +158,7 @@ test('helpers see no finances at all', async ({ browser, herd }) => {
     await page.goto('/finances')
     await expect(page.getByText('Only owners can see finances.')).toBeVisible()
     await expect(page.getByText('$50.00')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Import' })).toHaveCount(0)
     await ctx.close()
   } finally {
     await deleteUser(helper)
@@ -214,4 +215,188 @@ test('the cheese card values the year’s makes and what’s on hand, by cheese 
 
   await page.getByRole('tab', { name: 'By month' }).click()
   await expect(rows).toHaveText([/^February~\$84\.0040 oz · 2 makes$/, /^January\$40\.0020 oz · 1 make$/])
+})
+
+const FEED = 'pX2mQw8LkT0aR4vN1cY7bA'
+
+/** A Money Manager export (Feed format 1) as a file to pick. */
+function exportFile(version: number, transactions: object[]) {
+  const snapshot = {
+    format: 1,
+    feed: FEED,
+    version,
+    changed_at: `${year}-03-20T14:05:11Z`,
+    since: `${year}-01-01`,
+    categories: [
+      { id: '12', name: 'Farm' },
+      { id: '31', name: 'Farm Equipment' },
+    ],
+    transactions,
+  }
+  return { name: 'farm.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot)) }
+}
+
+const tractorSupply = (farm: string) => ({
+  id: 't1',
+  date: `${year}-03-10`,
+  amount: `-${(Number(farm) + 49.99).toFixed(2)}`,
+  currency: 'USD',
+  payee: 'Tractor Supply',
+  lines: [
+    { category: '12', amount: `-${farm}` },
+    { category: '31', amount: '-49.99' },
+  ],
+})
+const coop = {
+  id: 't2',
+  date: `${year}-03-12`,
+  amount: '-45.00',
+  currency: 'USD',
+  payee: 'CO-OP FEED',
+  lines: [{ category: '12', amount: '-45.00' }],
+}
+const refund = {
+  id: 't3',
+  date: `${year}-03-14`,
+  amount: '12.50',
+  currency: 'USD',
+  payee: 'Refund',
+  account: 'Joint',
+  lines: [{ category: '12', amount: '12.50' }],
+}
+
+test('imports a Money Manager export, then a newer one, into the books', async ({ page, herd }) => {
+  // The co-op bill was typed in by hand two days before the bank posted it.
+  await admin.from('finance_entries').insert({
+    herd_id: herd.id,
+    kind: 'expense',
+    category: 'feed',
+    occurred_on: `${year}-03-10`,
+    amount_cents: 4500,
+    description: 'Layer pellets',
+    party: 'Co-op',
+  })
+  await page.goto('/finances')
+  await expect(page.getByRole('button', { name: /Layer pellets/ })).toBeVisible()
+
+  await page.getByTestId('import-file').setInputFiles(exportFile(10, [tractorSupply('300.00'), coop, refund]))
+  const dialog = page.getByRole('dialog', { name: 'Import from Money Manager' })
+  await expect(dialog.getByText(`Farm, Farm Equipment since`)).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'New (4)' })).toBeVisible()
+
+  // Each Money Manager Category and kind gets a category, remembered for next time.
+  await dialog.getByRole('combobox', { name: 'Category for Farm expenses' }).click()
+  await page.getByRole('option', { name: 'Feed', exact: true }).click()
+  await dialog.getByRole('combobox', { name: 'Category for Farm Equipment expenses' }).click()
+  await page.getByRole('option', { name: 'Equipment' }).click()
+  // The refund goes to Other income, the default, and the co-op line is the hand-typed bill.
+  await expect(dialog.getByRole('checkbox', { name: /Same as Layer pellets/ })).toBeChecked()
+  await dialog.getByRole('button', { name: 'Import' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('3 added, 1 matched', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Last imported from Money Manager .* · data as of/)).toBeVisible()
+
+  const lines = async () =>
+    (
+      await admin
+        .from('finance_entries')
+        .select('kind, category, amount_cents, party, description, source_transaction, source_category')
+        .eq('herd_id', herd.id)
+        .order('amount_cents')
+    ).data
+  expect(await lines()).toEqual([
+    {
+      kind: 'income',
+      category: 'other_income',
+      amount_cents: 1250,
+      party: 'Refund',
+      description: null,
+      source_transaction: 't3',
+      source_category: '12',
+    },
+    {
+      kind: 'expense',
+      category: 'feed',
+      amount_cents: 4500,
+      party: 'CO-OP FEED',
+      description: 'Layer pellets',
+      source_transaction: 't2',
+      source_category: '12',
+    },
+    {
+      kind: 'expense',
+      category: 'equipment',
+      amount_cents: 4999,
+      party: 'Tractor Supply',
+      description: null,
+      source_transaction: 't1',
+      source_category: '31',
+    },
+    {
+      kind: 'expense',
+      category: 'feed',
+      amount_cents: 30000,
+      party: 'Tractor Supply',
+      description: null,
+      source_transaction: 't1',
+      source_category: '12',
+    },
+  ])
+
+  // An imported entry's bank fields are locked; its category is the owner's.
+  await page.getByRole('button', { name: /Feed · Tractor Supply.*−\$300\.00/ }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit entry' })
+  await expect(edit.getByText('Imported from Money Manager')).toBeVisible()
+  await expect(edit.getByLabel('Amount')).toBeDisabled()
+  await expect(edit.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+  await edit.getByRole('combobox', { name: 'Category' }).click()
+  await page.getByRole('option', { name: 'Minerals and supplements' }).click()
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(edit).toBeHidden()
+
+  // A newer export: the Farm part was re-split, and the equipment line moved out of Farm.
+  const newer = tractorSupply('310.00')
+  newer.lines = newer.lines.filter((l) => l.category === '12')
+  await page.getByTestId('import-file').setInputFiles(exportFile(12, [newer, coop, refund]))
+  await expect(dialog.getByRole('heading', { name: 'Changed in Money Manager (1)' })).toBeVisible()
+  await expect(dialog.getByRole('checkbox', { name: /Delete Tractor Supply .* −\$49\.99/ })).toBeChecked()
+  await expect(dialog.getByText('2 already imported and unchanged.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Import' }).click()
+  await expect(page.getByText('1 updated, 1 removed', { exact: true })).toBeVisible()
+  expect((await lines())!.map((l) => [l.source_transaction, l.source_category, l.category, l.amount_cents])).toEqual([
+    ['t3', '12', 'other_income', 1250],
+    ['t2', '12', 'feed', 4500],
+    ['t1', '12', 'minerals', 31000],
+  ])
+
+  // An older export can't undo that.
+  await page.getByTestId('import-file').setInputFiles(exportFile(11, [tractorSupply('300.00'), coop, refund]))
+  await expect(page.getByText(/^This export is older than the one already imported./)).toBeVisible()
+  await expect(dialog).toBeHidden()
+
+  const remembered = await admin
+    .from('finance_import_categories')
+    .select('source_category, kind, category')
+    .eq('herd_id', herd.id)
+    .order('source_category')
+  expect(remembered.data).toEqual([
+    { source_category: '12', kind: 'expense', category: 'feed' },
+    { source_category: '12', kind: 'income', category: 'other_income' },
+    { source_category: '31', kind: 'expense', category: 'equipment' },
+  ])
+})
+
+test('refuses a file that is not a Money Manager export it can read', async ({ page, herd }) => {
+  await page.goto('/finances')
+  await expect(page.getByText(`No income or expenses in ${year} yet.`)).toBeVisible()
+  const file = exportFile(1, [])
+  const newer = { ...JSON.parse(file.buffer.toString()), format: 2 }
+  await page.getByTestId('import-file').setInputFiles({ ...file, buffer: Buffer.from(JSON.stringify(newer)) })
+  await expect(
+    page.getByText('This export is from a newer Money Manager. Update Milk Manager to import it.', { exact: true }),
+  ).toBeVisible()
+  await page.getByTestId('import-file').setInputFiles({ ...file, buffer: Buffer.from('hello') })
+  await expect(page.getByText("This isn't a Money Manager export: it isn't JSON.", { exact: true })).toBeVisible()
+  const none = await admin.from('finance_imports').select('id').eq('herd_id', herd.id)
+  expect(none.data).toEqual([])
 })

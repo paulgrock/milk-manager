@@ -73,6 +73,7 @@ Fields are modeled on the Bird's Eye Farm goat listings.
 
 - **MVP:** export to CSV, and import a herd list from CSV.
 - **MVP finances:** income (milk, kid and goat sales, stud fees) and expenses (feed, vet, minerals, registration) by category. Each entry can be tied to a goat, and there's a yearly summary.
+- **Built: importing bank Transactions** from a Money Manager export, with a preview, re-imports that update in place, and matching to hand-typed entries (`docs/adr/0002`).
 - **Later:** PDF goat summary sheets (a sales packet with pedigree, LA and milk), lactation reports, and Schedule F tax categories.
 
 ## 10. Users and Access (MVP)

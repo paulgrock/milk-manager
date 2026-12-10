@@ -17,6 +17,9 @@ const entry = (over: Partial<FinanceEntry>): FinanceEntry => ({
   notes: null,
   created_by: null,
   created_at: '',
+  source_feed: null,
+  source_transaction: null,
+  source_category: null,
   ...over,
 })
 
