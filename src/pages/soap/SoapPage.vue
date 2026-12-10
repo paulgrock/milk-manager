@@ -183,9 +183,7 @@ function updatePurity(e: Event) {
         <div class="mt-4 pt-4 border-t border-default flex flex-wrap items-center gap-x-3 gap-y-1">
           <p class="flex-1 min-w-48 text-sm">
             <span class="font-medium">Lye purity</span>
-            <span class="block text-xs text-muted"
-              >How much of the lye is sodium hydroxide. Bramble Berry assumes 97%.</span
-            >
+            <span class="block text-xs text-muted">How much of the lye is sodium hydroxide.</span>
           </p>
           <UInput
             v-if="isOwner"

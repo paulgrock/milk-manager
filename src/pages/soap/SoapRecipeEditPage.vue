@@ -188,8 +188,7 @@ async function onDelete() {
           </div>
           <LyeCheckNote v-if="check" :check="check" />
           <p class="text-xs text-muted">
-            Checked against the oils’ SAP values at {{ lyePurity }}% lye purity, like Bramble Berry. A warning never
-            stops you saving.
+            Checked against the oils’ SAP values at {{ lyePurity }}% lye purity. A warning never stops you saving.
           </p>
         </div>
       </UCard>
