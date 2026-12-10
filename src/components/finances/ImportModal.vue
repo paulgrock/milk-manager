@@ -190,10 +190,12 @@ async function submit() {
           <h3 class="font-semibold">Removed in Money Manager ({{ plan.removed.length }})</h3>
           <ul class="space-y-2">
             <li v-for="e in plan.removed" :key="e.id">
-              <UCheckbox
-                v-model="state.remove[e.id]"
-                :label="`Delete ${e.party ?? categoryLabel(e.kind, e.category)} · ${formatDate(e.occurred_on)} · ${signed(e.kind, e.amount_cents)}`"
-              />
+              <UCheckbox v-model="state.remove[e.id]">
+                <template #label>
+                  Delete {{ e.party ?? categoryLabel(e.kind, e.category) }} · {{ formatDate(e.occurred_on) }} ·
+                  <span class="whitespace-nowrap tabular-nums">{{ signed(e.kind, e.amount_cents) }}</span>
+                </template>
+              </UCheckbox>
             </li>
           </ul>
         </section>

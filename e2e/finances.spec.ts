@@ -360,6 +360,10 @@ test('imports a Money Manager export, then a newer one, into the books', async (
   await page.getByTestId('import-file').setInputFiles(exportFile(12, [newer, coop, refund]))
   await expect(dialog.getByRole('heading', { name: 'Changed in Money Manager (1)' })).toBeVisible()
   await expect(dialog.getByRole('checkbox', { name: /Delete Tractor Supply .* −\$49\.99/ })).toBeChecked()
+  // On a phone the line wraps, but never between the sign and the amount.
+  await page.setViewportSize({ width: 375, height: 812 })
+  const removedAmount = dialog.getByText('−$49.99', { exact: true })
+  await expect.poll(() => removedAmount.evaluate((el) => el.getClientRects().length)).toBe(1)
   await expect(dialog.getByText('2 already imported and unchanged.')).toBeVisible()
   await dialog.getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 updated, 1 removed', { exact: true })).toBeVisible()
