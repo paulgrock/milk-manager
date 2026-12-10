@@ -140,6 +140,16 @@ _Avoid_: Sale, purchase, order
 What an adopter pays for a kid or goat, before any deposit comes off.
 _Avoid_: Price, sale price
 
+### Finances
+
+**Money Manager export**:
+A file from the household's Money Manager app holding every settled bank Transaction in its Farm Categories since a start date. Each export is complete, not a list of changes.
+_Avoid_: Bank feed, statement, download
+
+**Imported entry**:
+An income or expense that came from a Money Manager export. Its date, amount and payee are changed in Money Manager. Its category, goat and notes are changed here.
+_Avoid_: Bank entry, synced entry
+
 ### Milk tests
 
 **Test sheet**:

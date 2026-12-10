@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
+import { useOnline } from '@vueuse/core'
+import { useToast } from '@nuxt/ui/composables'
 import { useHerd } from '@/composables/useHerd'
+import { useFinanceImports } from '@/composables/useFinanceImport'
+import { parseSnapshot, planImport, type CategoryChoices, type ImportPlan } from '@/lib/financeImport'
+import ImportModal from '@/components/finances/ImportModal.vue'
 import { useHerdGoats } from '@/composables/useGoats'
 import { useBreedingData } from '@/composables/useBreeding'
 import { useFinances } from '@/composables/useFinances'
@@ -63,6 +68,31 @@ function recordFee(b: (typeof unrecordedFees.value)[number]) {
   }
 }
 
+// Importing a Money Manager export: read the file, then preview what it would do.
+const online = useOnline()
+const toast = useToast()
+const { lastVersions, latest, choicesFor } = useFinanceImports()
+const fileInput = ref<HTMLInputElement>()
+const importing = ref(false)
+const preview = shallowRef<{ plan: ImportPlan; choices: CategoryChoices }>()
+
+async function onImportFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = '' // so choosing the same file again still fires
+  if (!file) return
+  const fail = (description: string) => toast.add({ color: 'error', title: 'Could not import', description })
+  const read = parseSnapshot(await file.text())
+  if ('error' in read) return fail(read.error)
+  const plan = planImport(read.snapshot, entries.value, lastVersions.value)
+  if ('error' in plan) return fail(plan.error)
+  preview.value = { plan, choices: choicesFor(read.snapshot.feed) }
+  importing.value = true
+}
+
+const formatInstant = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+
 function downloadCsv() {
   const csv = toCsv(yearEntries.value, (id) => goatLabel(id))
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
@@ -83,6 +113,22 @@ function downloadCsv() {
         <UButton variant="soft" icon="i-lucide-download" :disabled="!yearEntries.length" @click="downloadCsv"
           >CSV</UButton
         >
+        <UButton
+          variant="soft"
+          icon="i-lucide-upload"
+          :disabled="!online || query.isPending.value"
+          :title="online ? 'Import a Money Manager export' : 'Importing needs a connection'"
+          @click="fileInput?.click()"
+          >Import</UButton
+        >
+        <input
+          ref="fileInput"
+          type="file"
+          accept="application/json,.json"
+          class="hidden"
+          data-testid="import-file"
+          @change="onImportFile"
+        />
         <UButton variant="soft" icon="i-lucide-plus" @click="modal = { open: true, draft: { kind: 'income' } }"
           >Income</UButton
         >
@@ -103,6 +149,10 @@ function downloadCsv() {
     </template>
 
     <template v-else>
+      <p v-if="latest" class="text-xs text-muted">
+        Last imported from Money Manager {{ formatInstant(latest.imported_at) }} · data as of
+        {{ formatInstant(latest.changed_at) }}
+      </p>
       <div class="grid grid-cols-3 gap-3">
         <UCard :ui="{ body: 'p-3 sm:p-4' }">
           <p class="text-xs text-muted">Income {{ year }}</p>
@@ -220,5 +270,6 @@ function downloadCsv() {
     </template>
 
     <EntryModal v-model:open="modal.open" :entry="modal.entry" :draft="modal.draft" />
+    <ImportModal v-if="preview" v-model:open="importing" :plan="preview.plan" :choices="preview.choices" />
   </div>
 </template>

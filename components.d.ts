@@ -31,6 +31,7 @@ declare module 'vue' {
     HeatModal: typeof import('./src/components/breeding/HeatModal.vue')['default']
     HerdGoatPicker: typeof import('./src/components/HerdGoatPicker.vue')['default']
     HerdTrendChart: typeof import('./src/components/charts/HerdTrendChart.vue')['default']
+    ImportModal: typeof import('./src/components/finances/ImportModal.vue')['default']
     IngredientsEditor: typeof import('./src/components/soap/IngredientsEditor.vue')['default']
     LactationChart: typeof import('./src/components/charts/LactationChart.vue')['default']
     LactationCurveCard: typeof import('./src/components/milk/LactationCurveCard.vue')['default']

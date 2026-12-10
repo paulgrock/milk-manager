@@ -229,14 +229,14 @@ isOneToOne: false
                   ]
                 },"finance_entries": {
                   Row: {
-                    "amount_cents": number,"breeding_id": string | null,"category": string,"created_at": string,"created_by": string | null,"description": string | null,"goat_id": string | null,"herd_id": string,"id": string,"kind": Database["public"]['Enums']["finance_kind"],"notes": string | null,"occurred_on": string,"party": string | null,"reservation_id": string | null,"sale_id": string | null
+                    "amount_cents": number,"breeding_id": string | null,"category": string,"created_at": string,"created_by": string | null,"description": string | null,"goat_id": string | null,"herd_id": string,"id": string,"kind": Database["public"]['Enums']["finance_kind"],"notes": string | null,"occurred_on": string,"party": string | null,"reservation_id": string | null,"sale_id": string | null,"source_category": string | null,"source_feed": string | null,"source_transaction": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"breeding_id"?: string | null,"category": string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"goat_id"?: string | null,"herd_id": string,"id"?: string,"kind": Database["public"]['Enums']["finance_kind"],"notes"?: string | null,"occurred_on": string,"party"?: string | null,"reservation_id"?: string | null,"sale_id"?: string | null
+                    "amount_cents": number,"breeding_id"?: string | null,"category": string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"goat_id"?: string | null,"herd_id": string,"id"?: string,"kind": Database["public"]['Enums']["finance_kind"],"notes"?: string | null,"occurred_on": string,"party"?: string | null,"reservation_id"?: string | null,"sale_id"?: string | null,"source_category"?: string | null,"source_feed"?: string | null,"source_transaction"?: string | null
                   }
                   Update: {
-                    "amount_cents"?: number,"breeding_id"?: string | null,"category"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"goat_id"?: string | null,"herd_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["finance_kind"],"notes"?: string | null,"occurred_on"?: string,"party"?: string | null,"reservation_id"?: string | null,"sale_id"?: string | null
+                    "amount_cents"?: number,"breeding_id"?: string | null,"category"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"goat_id"?: string | null,"herd_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["finance_kind"],"notes"?: string | null,"occurred_on"?: string,"party"?: string | null,"reservation_id"?: string | null,"sale_id"?: string | null,"source_category"?: string | null,"source_feed"?: string | null,"source_transaction"?: string | null
                   }
                   Relationships: [
                     {
@@ -268,6 +268,46 @@ isOneToOne: false
       columns: ["sale_id"]
 isOneToOne: false
       referencedRelation: "sales"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"finance_import_categories": {
+                  Row: {
+                    "category": string,"feed": string,"herd_id": string,"kind": Database["public"]['Enums']["finance_kind"],"source_category": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": string,"feed": string,"herd_id": string,"kind": Database["public"]['Enums']["finance_kind"],"source_category": string
+                  }
+                  Update: {
+                    "category"?: string,"feed"?: string,"herd_id"?: string,"kind"?: Database["public"]['Enums']["finance_kind"],"source_category"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "finance_import_categories_herd_id_fkey"
+      columns: ["herd_id"]
+isOneToOne: false
+      referencedRelation: "herds"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"finance_imports": {
+                  Row: {
+                    "added": number,"changed_at": string,"feed": string,"herd_id": string,"id": string,"imported_at": string,"imported_by": string | null,"linked": number,"removed": number,"updated": number,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added"?: number,"changed_at": string,"feed": string,"herd_id": string,"id"?: string,"imported_at"?: string,"imported_by"?: string | null,"linked"?: number,"removed"?: number,"updated"?: number,"version": number
+                  }
+                  Update: {
+                    "added"?: number,"changed_at"?: string,"feed"?: string,"herd_id"?: string,"id"?: string,"imported_at"?: string,"imported_by"?: string | null,"linked"?: number,"removed"?: number,"updated"?: number,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "finance_imports_herd_id_fkey"
+      columns: ["herd_id"]
+isOneToOne: false
+      referencedRelation: "herds"
       referencedColumns: ["id"]
     }
                   ]
@@ -853,6 +893,9 @@ isOneToOne: false
                            },
 "current_user_email":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"import_finance_snapshot":
+{ Args: { "p_categories": Json,"p_changed_at": string,"p_feed": string,"p_herd_id": string,"p_remove": (string)[],"p_rows": Json,"p_version": number }; Returns: string
                            },
 "is_herd_member":
 { Args: { "target_herd": string }; Returns: boolean
