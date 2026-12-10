@@ -3,12 +3,12 @@ import { useToast } from '@nuxt/ui/composables'
 import { useSoapMutations } from '@/composables/useSoap'
 import type { SoapOil } from '@/lib/soap'
 
-// An owner's controls for one oil: name, SAP value, where the value came from, and hiding.
+// An owner's controls for one oil: name, SAP value and hiding.
 const props = defineProps<{ oil: SoapOil }>()
 const toast = useToast()
 const { saveOil } = useSoapMutations()
 
-function update(values: Partial<Pick<SoapOil, 'name' | 'sap_naoh' | 'sap_source' | 'hidden'>>) {
+function update(values: Partial<Pick<SoapOil, 'name' | 'sap_naoh' | 'hidden'>>) {
   if (values.name !== undefined && !values.name.trim()) return
   saveOil.mutate(
     { id: props.oil.id, values: { name: props.oil.name, ...values } },
@@ -59,14 +59,7 @@ function updateSap(e: Event) {
         :aria-label="`${oil.name} SAP value`"
         @change="updateSap"
       />
-      <UInput
-        :model-value="oil.sap_source ?? ''"
-        maxlength="200"
-        placeholder="Where it’s from"
-        class="flex-1 min-w-0 sm:w-56"
-        :aria-label="`${oil.name} SAP source`"
-        @change="(e: Event) => update({ sap_source: (e.target as HTMLInputElement).value.trim() || null })"
-      />
+      <span class="text-sm text-muted">SAP value</span>
     </div>
   </div>
 </template>

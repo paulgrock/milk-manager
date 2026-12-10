@@ -154,8 +154,8 @@ function updatePurity(e: Event) {
         <template #header>
           <h2 class="font-semibold">Oils</h2>
           <p class="text-sm text-muted">
-            The oils the farm’s recipes use, each with its SAP value: grams of sodium hydroxide per gram of oil, matched
-            to Bramble Berry’s lye calculator. The lye check uses these.
+            The oils the farm’s recipes use, each with its SAP value: grams of sodium hydroxide per gram of oil. The lye
+            check uses these.
             {{ isOwner ? '' : 'Only owners can change a SAP value.' }}
           </p>
         </template>
@@ -167,7 +167,6 @@ function updatePurity(e: Event) {
               <span class="text-sm text-muted tabular-nums">{{
                 o.sap_naoh != null ? Number(o.sap_naoh).toFixed(4) : 'No SAP value'
               }}</span>
-              <span v-if="o.sap_source" class="w-full text-xs text-muted">{{ o.sap_source }}</span>
             </div>
           </li>
         </ul>
