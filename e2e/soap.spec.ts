@@ -32,14 +32,14 @@ async function addRecipe(herdId: string, values: { name?: string; lye?: number; 
 }
 
 /** Picks or types an ingredient into a row of the ingredient list. */
-async function setIngredient(page: Page, row: number, name: string, oz: string) {
+async function setIngredient(page: Page, row: number, name: string, share: string) {
   const box = page.getByRole('combobox', { name: `Ingredient ${row}`, exact: true })
   await box.click()
   await box.fill(name)
   const option = page.getByRole('option', { name, exact: true })
   if (await option.count()) await option.click()
   else await page.getByRole('option', { name: new RegExp(`Create.*${name}`) }).click()
-  await page.getByRole('textbox', { name: `Ingredient ${row} ounces` }).fill(oz)
+  await page.getByRole('textbox', { name: `Ingredient ${row} share` }).fill(share)
 }
 
 test('every herd starts with the farm’s oils, matched to Bramble Berry', async ({ page, herd }) => {
@@ -61,33 +61,41 @@ test('every herd starts with the farm’s oils, matched to Bramble Berry', async
   await expect(page.getByRole('textbox', { name: 'Lye purity percent' })).toHaveValue('97')
 })
 
-test('an owner writes a recipe in one ingredient list, and the lye is checked', async ({ page, herd }) => {
+test('an owner writes a recipe as shares of the oils, and the lye and milk are worked out', async ({ page, herd }) => {
   await page.goto('/soap')
   await page.getByRole('link', { name: 'New recipe' }).click()
   await expect(page.getByRole('heading', { name: 'New recipe' })).toBeVisible()
   await page.getByLabel('Name').fill('Goat milk bar')
 
-  await setIngredient(page, 1, 'Pomace olive oil', '24')
-  await setIngredient(page, 2, 'Coconut oil', '16')
+  // 40 oz of oils, as shares: olive 6, coconut 3, castor 1. Fragrance is on the same scale.
+  await page.getByLabel('Weight of oils in ounces').fill('40')
+  await setIngredient(page, 1, 'Pomace olive oil', '6')
+  await setIngredient(page, 2, 'Coconut oil', '3')
   await page.getByRole('button', { name: 'Add ingredient' }).click()
-  // Anything that isn't an oil is typed in, and takes no lye.
-  await setIngredient(page, 3, 'Goat milk', '12')
-  await expect(page.getByTestId('batch-size')).toHaveText('Batch 40 oz')
-  await expect(page.getByText('Oil · 60% of the batch')).toBeVisible()
-  // Coconut oil is more of the batch than its 15% max: a warning, not a block.
-  await expect(page.getByTestId('oil-limit')).toHaveCount(1)
-  await expect(page.getByTestId('oil-limit')).toContainText(
-    'Oil · 40% of the batch, over its 15% limit. More dries the skin',
+  await setIngredient(page, 3, 'Castor oil', '1')
+  await page.getByRole('button', { name: 'Add ingredient' }).click()
+  await setIngredient(page, 4, 'Fragrance', '0.3')
+  await expect(page.getByTestId('ingredient-1-amount')).toHaveText('Oil · 60% · 24 oz')
+  await expect(page.getByTestId('ingredient-4-amount')).toHaveText('3% of the oils · 1.2 oz')
+  // Coconut and castor oil are over their max: warnings, not blocks.
+  await expect(page.getByTestId('oil-limit')).toHaveCount(2)
+  await expect(page.getByTestId('oil-limit').first()).toHaveText(
+    'Oil · 30% · 12 oz, over its 15% limit. More dries the skin',
   )
 
-  // A typo in the lye is flagged, but doesn't block saving.
-  await page.getByLabel('Lye in ounces').fill('0.58')
-  await expect(page.getByTestId('lye-check')).toContainText('less than the oils need (5.76 oz)')
-  // What the oils need passes.
-  await page.getByLabel('Lye in ounces').fill('5.76')
-  await expect(page.getByTestId('lye-check')).toContainText('Matches the oils (5.76 oz)')
+  // The lye from the oils' SAP values, and the milk from the lye at 31% lye concentration.
+  await expect(page.getByTestId('lye-calculated')).toHaveText('5.6 oz')
+  await expect(page.getByTestId('milk-calculated')).toHaveText('12.46 oz')
+  await page.getByLabel('Lye concentration percent').fill('33')
+  await expect(page.getByTestId('milk-calculated')).toHaveText('11.37 oz')
+  await page.getByLabel('Lye concentration percent').fill('31')
+
+  // The soaper can use their own lye, which is then checked; the milk follows it.
+  await page.getByRole('button', { name: 'Use my own' }).click()
+  await expect(page.getByLabel('Lye in ounces')).toHaveValue('5.6')
   await page.getByLabel('Lye in ounces').fill('6')
-  await expect(page.getByTestId('lye-check')).toContainText('4.1% more than the oils need')
+  await expect(page.getByTestId('lye-check')).toContainText('7.2% more than the oils need (5.60 oz)')
+  await expect(page.getByTestId('milk-calculated')).toHaveText('13.35 oz')
   await page.getByLabel('Bars per batch').fill('10')
   await page.getByLabel('Price per bar').fill('6')
   await page.getByLabel('Steps').fill('Freeze the milk first.')
@@ -95,31 +103,44 @@ test('an owner writes a recipe in one ingredient list, and the lye is checked', 
 
   await expect(page.getByRole('heading', { name: 'Goat milk bar' })).toBeVisible()
   await expect(page.getByText('Cures 6 weeks')).toBeVisible()
-  await expect(page.getByTestId('lye-check')).toContainText('4.1% more than the oils need')
+  await expect(page.getByTestId('lye-check')).toContainText('7.2% more than the oils need')
   await expect(page.getByText('Freeze the milk first.')).toBeVisible()
 
   const { data } = await admin.from('soap_recipes').select('*').eq('herd_id', herd.id).single()
   expect(data).toMatchObject({
     name: 'Goat milk bar',
     ingredients: [
-      { oil_id: await oilId(herd.id, 'Pomace olive oil'), name: 'Pomace olive oil', oz: 24 },
-      { oil_id: await oilId(herd.id, 'Coconut oil'), name: 'Coconut oil', oz: 16 },
-      { oil_id: null, name: 'Goat milk', oz: 12 },
+      { oil_id: await oilId(herd.id, 'Pomace olive oil'), name: 'Pomace olive oil', oz: 24, parts: 6 },
+      { oil_id: await oilId(herd.id, 'Coconut oil'), name: 'Coconut oil', oz: 12, parts: 3 },
+      { oil_id: await oilId(herd.id, 'Castor oil'), name: 'Castor oil', oz: 4, parts: 1 },
+      { oil_id: null, name: 'Fragrance', oz: 1.2, parts: 0.3 },
+      { oil_id: null, name: 'Goat milk', oz: 13.35, liquid: true },
     ],
     lye_oz: 6,
     superfat_pct: 5,
+    lye_concentration_pct: 31,
     cure_days: 42,
     bars_per_batch: 10,
     price_per_bar_cents: 600,
     steps: 'Freeze the milk first.',
   })
 
-  // Editing fixes the lye.
+  // Editing reopens with the shares typed, and goes back to the worked-out lye.
   await page.getByRole('link', { name: 'Edit' }).click()
+  await expect(page.getByLabel('Weight of oils in ounces')).toHaveValue('40')
+  await expect(page.getByRole('textbox', { name: 'Ingredient 1 share' })).toHaveValue('6')
   await expect(page.getByLabel('Lye in ounces')).toHaveValue('6')
-  await page.getByLabel('Lye in ounces').fill('5.76')
+  await page.getByRole('button', { name: 'Work it out' }).click()
+  await expect(page.getByTestId('lye-calculated')).toHaveText('5.6 oz')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByTestId('lye-check')).toContainText('Matches the oils')
+  const { data: fixed } = await admin.from('soap_recipes').select('lye_oz').eq('herd_id', herd.id).single()
+  expect(fixed!.lye_oz).toBe(5.6)
+
+  // Reopened, the worked-out lye stays worked out.
+  await page.getByRole('link', { name: 'Edit' }).click()
+  await expect(page.getByTestId('lye-calculated')).toHaveText('5.6 oz')
+  await expect(page.getByLabel('Lye in ounces')).toHaveCount(0)
 })
 
 test('a make copies its recipe, scaled to the batch, and keeps it when the recipe changes', async ({ page, herd }) => {
@@ -211,7 +232,9 @@ test('an oil with no SAP value leaves the check incomplete', async ({ page, herd
 
   await page.goto('/soap/recipes/new')
   await page.getByLabel('Name').fill('Lard bar')
-  await setIngredient(page, 1, 'Lard', '35')
+  await page.getByLabel('Weight of oils in ounces').fill('35')
+  await setIngredient(page, 1, 'Lard', '1')
+  await expect(page.getByText('Can’t work out the lye: Lard has no SAP value. Enter your own.')).toBeVisible()
   await page.getByLabel('Lye in ounces').fill('4.8')
   await expect(page.getByTestId('lye-check')).toContainText('Can’t check: Lard has no SAP value')
 

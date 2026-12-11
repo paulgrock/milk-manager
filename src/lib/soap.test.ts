@@ -19,6 +19,14 @@ import {
   soapStatus,
   type Ingredient,
   fromRows,
+  fromShares,
+  isLiquid,
+  milkForLye,
+  newShareRow,
+  readShares,
+  sharePercent,
+  toShareRows,
+  writeIngredients,
   newRow,
   oilNamed,
   readRows,
@@ -276,5 +284,76 @@ describe('oil limits', () => {
       'SAP 0.1727 · Up to 15% · $0.40/oz',
     )
     expect(oilSummary({ sap_naoh: null, max_pct: 100, price_per_oz_cents: null })).toBe('No SAP value')
+  })
+})
+
+describe('the recipe calculator', () => {
+  const farmOils = [
+    { id: 'olive', name: 'Pomace olive oil' },
+    { id: 'coconut', name: 'Coconut oil' },
+    { id: 'castor', name: 'Castor oil' },
+  ]
+  it('turns shares into ounces for the weight of oils', () => {
+    const rows = [
+      newShareRow('Pomace olive oil', '6'),
+      newShareRow('Coconut oil', '3'),
+      newShareRow('Castor oil', '1'),
+      newShareRow('Fragrance', '0.3'),
+    ]
+    expect(fromShares(rows, farmOils, 40)).toEqual({
+      ok: true,
+      ingredients: [
+        { oil_id: 'olive', name: 'Pomace olive oil', oz: 24, parts: 6 },
+        { oil_id: 'coconut', name: 'Coconut oil', oz: 12, parts: 3 },
+        { oil_id: 'castor', name: 'Castor oil', oz: 4, parts: 1 },
+        { oil_id: null, name: 'Fragrance', oz: 1.2, parts: 0.3 },
+      ],
+    })
+  })
+  it('needs an oil, a name and a share', () => {
+    expect(fromShares([newShareRow('Fragrance', '1')], farmOils, 40)).toEqual({
+      ok: false,
+      message: 'Add at least one oil from the farm’s list',
+    })
+    expect(fromShares([newShareRow('Coconut oil', '')], farmOils, 40)).toEqual({
+      ok: false,
+      message: 'How much Coconut oil?',
+    })
+    expect(fromShares([newShareRow('Coconut oil', 'x')], farmOils, 40).ok).toBe(false)
+  })
+  it('reads what it can while typing', () => {
+    expect(readShares([newShareRow('Coconut oil', '1'), newShareRow('Lav', '')], farmOils, 16)).toEqual([
+      { oil_id: 'coconut', name: 'Coconut oil', oz: 16, parts: 1 },
+    ])
+  })
+  it('shows each ingredient as a percent of the oils', () => {
+    const items = [
+      { oil_id: 'olive', name: 'Olive', oz: 24, parts: 6 },
+      { oil_id: 'coconut', name: 'Coconut', oz: 16, parts: 4 },
+      { oil_id: null, name: 'Fragrance', oz: 1.2, parts: 0.3 },
+    ]
+    expect(items.map((i) => sharePercent(i, items))).toEqual([60, 40, 3])
+  })
+  it('works out the milk from the lye like Bramble Berry', () => {
+    // Bramble Berry, 16 oz coconut oil at 5% superfat: 2.71 oz lye, 6.05 oz liquid.
+    expect(milkForLye(2.71, 31)).toBeCloseTo(6.03, 2)
+    expect(milkForLye(3, 33)).toBe(6.09)
+  })
+  it('leaves the worked-out milk out of the rows, and reopens with the shares typed', () => {
+    const saved = [
+      { oil_id: 'olive', name: 'Olive', oz: 24, parts: 6 },
+      { oil_id: null, name: 'Goat milk', oz: 12, liquid: true },
+    ]
+    expect(toShareRows(saved).map((r) => [r.name, r.share])).toEqual([['Olive', '6']])
+    // Older recipes typed milk in by hand; it's still the liquid.
+    expect(isLiquid({ oil_id: null, name: 'Goat milk', oz: 12 })).toBe(true)
+    expect(toShareRows([{ oil_id: 'olive', name: 'Olive', oz: 24 }])[0]!.share).toBe('24')
+  })
+  it('keeps shares and the liquid flag when saved and read back', () => {
+    const items = [
+      { oil_id: 'olive', name: 'Olive', oz: 24, parts: 6 },
+      { oil_id: null, name: 'Goat milk', oz: 12, liquid: true },
+    ]
+    expect(readIngredients(writeIngredients(items))).toEqual(items)
   })
 })

@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'owner@example.com'),
@@ -40,6 +40,7 @@ select lives_ok($$
   from herds h join soap_oils o on o.herd_id = h.id and o.name = 'Pomace olive oil'
 $$, 'an owner writes a recipe');
 select is((select (superfat_pct, cure_days)::text from soap_recipes), '(5.0,42)', 'a recipe starts at 5% superfat and 42 days'' cure');
+select is((select lye_concentration_pct from soap_recipes), 31.0, 'a recipe starts at 31% lye concentration, like Bramble Berry');
 select throws_ok($$
   insert into soap_recipes (herd_id, name, ingredients, lye_oz)
   select id, 'Bad', '[{"name": "Olive", "oz": 0}]', 5 from herds

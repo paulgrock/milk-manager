@@ -48,6 +48,14 @@ _Avoid_: Batch weight, yield
 An oil or fat that soap is made from, such as olive oil or lard, with its SAP value. The farm keeps one list of the oils it actually uses, added by hand, and all its recipes use it. Fragrances, colorants and additives are ingredients too, but they aren't oils and take no lye.
 _Avoid_: Base oil, fat (on its own)
 
+**Share**:
+How much of a recipe an ingredient is, written as any number against the other ingredients: olive 6, coconut 3 and castor 1 make the oils 60%, 30% and 10%. Ingredients that aren't oils use the same scale, measured against the oils, so 0.3 beside them is 3% of the oils. The recipe's batch size turns shares into ounces.
+_Avoid_: Ratio, parts (in the app's words)
+
+**Max of a batch**:
+The most of a recipe's oils one oil should be, as a percent, such as 15% for coconut oil. A recipe over it gets a warning, never a block.
+_Avoid_: Usage rate, limit (on its own)
+
 **Bars**:
 How many bars a soap make is cut into. A make starts with an estimate from its recipe's usual bars per batch, scaled to its batch size, which is replaced once the bars are cut.
 _Avoid_: Pieces, units, yield
@@ -74,11 +82,19 @@ _Avoid_: Lye discount, excess fat
 
 **Lye purity**:
 How much of the farm's lye is actually sodium hydroxide, as a percent: 97% to start, which is what Bramble Berry's calculator assumes. Less pure lye means weighing out more of it.
-_Avoid_: Lye strength, concentration
+_Avoid_: Lye strength, lye concentration
+
+**Lye concentration**:
+How much of the lye and milk together is lye, by weight, as a percent: lye ÷ (lye + milk). It sets how much goat milk a recipe uses. Recipes start at 31%, which Bramble Berry's calculator always uses.
+_Avoid_: Water ratio, water as percent of oils
+
+**Worked-out lye**:
+The lye a recipe's oils need: their SAP values and weights, less the superfat, divided by the lye purity. The recipe editor fills it in, and the goat milk follows it at the lye concentration.
+_Avoid_: Lye calc
 
 **Lye check**:
-Comparing the lye amount written in a recipe with what its oils' SAP values, superfat and the lye purity say it should need, and flagging it when the two are more than 1% apart. The written amount is still the one used.
-_Avoid_: Lye calculator, lye calc
+Comparing a lye amount the soaper typed themselves with the worked-out lye, and flagging it when the two are more than 1% apart. The typed amount is still the one used.
+_Avoid_: Lye calculator
 
 ### Chores
 

@@ -779,14 +779,14 @@ isOneToOne: false
                   ]
                 },"soap_recipes": {
                   Row: {
-                    "bars_per_batch": number | null,"created_at": string,"created_by": string | null,"cure_days": number,"herd_id": string,"hidden": boolean,"id": string,"ingredients": NonNullable<Json>,"lye_oz": number,"name": string,"price_per_bar_cents": number | null,"steps": string | null,"superfat_pct": number
+                    "bars_per_batch": number | null,"created_at": string,"created_by": string | null,"cure_days": number,"herd_id": string,"hidden": boolean,"id": string,"ingredients": NonNullable<Json>,"lye_concentration_pct": number,"lye_oz": number,"name": string,"price_per_bar_cents": number | null,"steps": string | null,"superfat_pct": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id": string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_oz": number,"name": string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
+                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id": string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_concentration_pct"?: number,"lye_oz": number,"name": string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
                   }
                   Update: {
-                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_oz"?: number,"name"?: string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
+                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_concentration_pct"?: number,"lye_oz"?: number,"name"?: string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
                   }
                   Relationships: [
                     {

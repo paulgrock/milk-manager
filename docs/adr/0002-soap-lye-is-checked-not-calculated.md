@@ -1,5 +1,7 @@
 # Soap lye is checked, not calculated
 
+Superseded by [0003](0003-soap-lye-is-worked-out-and-can-be-overridden.md).
+
 The soaper types a soap recipe's lye amount themselves, worked out with the calculator they already trust: Bramble Berry's. The app checks that amount against its own figure, using sodium hydroxide only: oil weights × SAP values × (1 − superfat) ÷ lye purity. It warns when the two differ by more than 1%, and it never blocks saving. Too much lye burns skin, so the app shouldn't become the only source for that number. A check still catches typos and scaling mistakes, which is most of the benefit of a calculator for nearly the same work.
 
 The farm enters the oils it actually uses, about ten, rather than starting from a large published list. Each oil's SAP value is matched to Bramble Berry: enter 1000 g of only that oil at 0% superfat, then multiply the lye it gives by 0.97 and divide by 1000. Lye purity starts at 97%, which is what Bramble Berry assumes. With both matched, the app agrees with Bramble Berry to within rounding, so a 1% tolerance only flags real mistakes.

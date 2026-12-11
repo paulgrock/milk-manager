@@ -14,6 +14,10 @@ export interface Ingredient {
   oil_id: string | null
   name: string
   oz: number
+  /** The share typed in the recipe editor, kept so the editor reopens with the same numbers. */
+  parts?: number
+  /** The goat milk the recipe editor worked out from the lye. */
+  liquid?: boolean
 }
 
 /** Ingredients as stored (jsonb), read back into a typed list. */
@@ -21,15 +25,29 @@ export function readIngredients(json: Json): Ingredient[] {
   if (!Array.isArray(json)) return []
   return json.flatMap((i) => {
     if (!i || typeof i !== 'object' || Array.isArray(i)) return []
-    const { oil_id, name, oz } = i as Record<string, unknown>
+    const { oil_id, name, oz, parts, liquid } = i as Record<string, unknown>
     if (typeof name !== 'string' || typeof oz !== 'number') return []
-    return [{ oil_id: typeof oil_id === 'string' ? oil_id : null, name, oz }]
+    return [
+      {
+        oil_id: typeof oil_id === 'string' ? oil_id : null,
+        name,
+        oz,
+        ...(typeof parts === 'number' ? { parts } : {}),
+        ...(liquid === true ? { liquid } : {}),
+      },
+    ]
   })
 }
 
 /** Ingredients ready to store. */
 export const writeIngredients = (items: Ingredient[]): Json[] =>
-  items.map(({ oil_id, name, oz }) => ({ oil_id, name: name.trim(), oz }))
+  items.map(({ oil_id, name, oz, parts, liquid }) => ({
+    oil_id,
+    name: name.trim(),
+    oz,
+    ...(parts != null ? { parts } : {}),
+    ...(liquid ? { liquid } : {}),
+  }))
 
 /** The batch size: the total weight of the oils, in ounces. */
 export function batchOz(ingredients: Ingredient[]): number {
@@ -297,4 +315,85 @@ export function scaleRows(rows: IngredientRow[], factor: number): IngredientRow[
     const oz = parseOz(r.oz)
     return oz.ok && oz.value != null ? { ...r, oz: ozText(oz.value * factor) } : r
   })
+}
+
+// The recipe calculator: oils and other ingredients as shares of the oils, a total
+// weight of oils, and the lye and goat milk worked out from them.
+
+/** The name the worked-out liquid is saved under. */
+export const LIQUID_NAME = 'Goat milk'
+
+/** Bramble Berry's lye concentration (lye ÷ lye and liquid), which it doesn't let you change. */
+export const DEFAULT_LYE_CONCENTRATION_PCT = 31
+
+/** The recipe's liquid: the row the editor worked out, or, for older recipes, a milk typed in by hand. */
+export const isLiquid = (i: Ingredient) => !!i.liquid || (!i.oil_id && /milk/i.test(i.name))
+
+/** Goat milk for this much lye at a lye concentration: lye ÷ (lye + milk) = concentration. */
+export function milkForLye(lyeOz: number, concentrationPct: number): number {
+  return round2((lyeOz * (100 - concentrationPct)) / concentrationPct)
+}
+
+/** An ingredient in the calculator: its name and its share as typed. */
+export interface ShareRow {
+  key: number
+  name: string
+  share: string
+}
+
+export const newShareRow = (name = '', share = ''): ShareRow => ({ key: ++nextKey, name, share })
+
+/** A recipe's ingredients as calculator rows, leaving out the liquid it works out itself. */
+export const toShareRows = (items: Ingredient[]): ShareRow[] =>
+  items.filter((i) => !isLiquid(i)).map((i) => newShareRow(i.name, String(+(i.parts ?? i.oz).toFixed(2))))
+
+function readShare(text: string): number | null | 'invalid' {
+  const t = text.trim().replace(',', '.')
+  if (!t) return null
+  const n = Number(t)
+  return /^\d*\.?\d+$/.test(t) && n > 0 && n <= 100000 ? n : 'invalid'
+}
+
+/**
+ * Rows read into ingredients for this weight of oils. Each oil's ounces are its share of all
+ * the oils' shares; other ingredients use the same scale, so 3 beside oils adding to 100 is 3%.
+ */
+export function fromShares(
+  rows: ShareRow[],
+  oils: Pick<SoapOil, 'id' | 'name'>[],
+  oilsOz: number,
+): { ok: true; ingredients: Ingredient[] } | { ok: false; message: string } {
+  const read: { name: string; oilId: string | null; share: number }[] = []
+  for (const row of rows) {
+    const name = row.name.trim()
+    if (!name && !row.share.trim()) continue
+    if (!name) return { ok: false, message: 'Every ingredient needs a name' }
+    const share = readShare(row.share)
+    if (share === 'invalid') return { ok: false, message: `${name} must be a number above 0` }
+    if (share == null) return { ok: false, message: `How much ${name}?` }
+    const oil = oilNamed(name, oils)
+    read.push({ name: oil?.name ?? name, oilId: oil?.id ?? null, share })
+  }
+  const oilShares = read.reduce((sum, r) => sum + (r.oilId ? r.share : 0), 0)
+  if (!oilShares) return { ok: false, message: 'Add at least one oil from the farm’s list' }
+  const ingredients = read.map((r) => ({
+    oil_id: r.oilId,
+    name: r.name,
+    oz: Math.max(0.01, round2((r.share / oilShares) * oilsOz)),
+    parts: r.share,
+  }))
+  return { ok: true, ingredients }
+}
+
+/** Rows as far as they can be read while typing. */
+export function readShares(rows: ShareRow[], oils: Pick<SoapOil, 'id' | 'name'>[], oilsOz: number): Ingredient[] {
+  const usable = rows.filter((r) => r.name.trim() && typeof readShare(r.share) === 'number')
+  const result = fromShares(usable, oils, oilsOz)
+  return result.ok ? result.ingredients : []
+}
+
+/** One ingredient's share of the oils, as a whole percent. */
+export function sharePercent(ingredient: Ingredient, ingredients: Ingredient[]): number | null {
+  const oilParts = ingredients.reduce((sum, i) => sum + (i.oil_id ? (i.parts ?? i.oz) : 0), 0)
+  return oilParts ? Math.round(((ingredient.parts ?? ingredient.oz) / oilParts) * 100) : null
 }
