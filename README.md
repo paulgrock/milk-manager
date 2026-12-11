@@ -74,12 +74,12 @@ schedule script after changing Node versions.
    (e.g. `milk-manager.netlify.app`, no https://), the display name to "Milk Manager", and the allowed origin to the
    full site address. Passkeys only work on the domain they were made for, so pick the final domain first: changing it
    later means everyone re-adds their passkey. Locally this is already set in `supabase/config.toml` for `localhost`.
-7. Migrations: in the Supabase dashboard, under Project Settings → Integrations → GitHub, connect this repo and turn on
-   **Deploy to production** for `main`. Every push or merge to `main` then applies new migrations; no
-   `npx supabase db push` by hand.
+7. Migrations don't deploy themselves. After new migrations land on `main`, apply them to the linked project by hand
+   with `npx supabase db push` (`--dry-run` first lists what it will apply).
 
-### Migrations run alongside the app deploy
+### Migrations and the app deploy
 
-Supabase applies migrations and Netlify deploys the app at the same time, so for a minute the new app can run against
-the old database, or the old app against the new one. Keep migrations additive: add columns and tables. To rename or
-drop one, stop using it in one deploy and remove it in a later one.
+Netlify deploys the app on every push to `main`, but the database only changes when you run `npx supabase db push`.
+Push the migrations first, then the app, so the new app never runs against the old database. For the time in between,
+the old app runs against the new database, so keep migrations additive: add columns and tables. To rename or drop one,
+stop using it in one deploy and remove it in a later one.
