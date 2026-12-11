@@ -1,4 +1,4 @@
-// Everything with a date, gathered from breeding, health, milk, cheese and chore records.
+// Everything with a date, gathered from breeding, health, milk, cheese, soap and chore records.
 // Nothing here is stored: upcoming events are worked out from the records,
 // so recording a kidding or a hoof trim updates the calendar by itself.
 
@@ -9,6 +9,7 @@ import { lactationOn, type Lactation } from './milk'
 import { CURRENT_STATUSES, goatName, type Goat } from './goats'
 import type { MilkTest } from './dhia'
 import { isFresh, type CheeseMake, type CheeseType } from './cheese'
+import type { SoapMake, SoapRecipe } from './soap'
 import { choreStatus, type Chore, type ChoreDone } from './chores'
 import { formatDate } from './dates'
 
@@ -26,10 +27,11 @@ export type EventKind =
   | 'treated'
   | 'test-day'
   | 'cheese-ready'
+  | 'soap-ready'
   | 'chore-due'
   | 'chore-done'
 
-export type EventGroup = 'breeding' | 'health' | 'milk' | 'cheese' | 'chores'
+export type EventGroup = 'breeding' | 'health' | 'milk' | 'cheese' | 'soap' | 'chores'
 
 export interface CalendarEvent {
   date: string
@@ -50,6 +52,7 @@ export const GROUP_LABELS: Record<EventGroup, string> = {
   health: 'Health',
   milk: 'Milk',
   cheese: 'Cheese',
+  soap: 'Soap',
   chores: 'Chores',
 }
 
@@ -67,6 +70,8 @@ export interface CalendarInput {
   tests: MilkTest[]
   cheeseTypes?: CheeseType[]
   cheeseMakes?: CheeseMake[]
+  soapRecipes?: SoapRecipe[]
+  soapMakes?: SoapMake[]
   chores?: Chore[]
   choresDone?: ChoreDone[]
   today: string
@@ -282,6 +287,20 @@ export function buildEvents(input: CalendarInput, from: string, to: string): Cal
       title: `${cheeseNames.get(m.cheese_type_id) ?? 'Cheese'} (${formatDate(m.made_on)}) ready`,
       done: m.ready_on < today,
       href: `/cheese/makes/${m.id}`,
+    })
+  }
+
+  // Soap done curing. Like cheese, a past ready date is a record, not a job overdue.
+  const soapNames = new Map((input.soapRecipes ?? []).map((r) => [r.id, r.name]))
+  for (const m of input.soapMakes ?? []) {
+    if (m.finished_on) continue
+    add({
+      date: m.ready_on,
+      kind: 'soap-ready',
+      group: 'soap',
+      title: `${soapNames.get(m.soap_recipe_id) ?? 'Soap'} (${formatDate(m.made_on)}) ready`,
+      done: m.ready_on < today,
+      href: `/soap/makes/${m.id}`,
     })
   }
 

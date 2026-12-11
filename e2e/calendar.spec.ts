@@ -1,6 +1,30 @@
 import { admin, expect, test } from './fixtures.ts'
 import { addDoeInMilk, addGoat, isoDate } from './seed.ts'
 
+/** A soap make of a new recipe, ready `ready` days from today. */
+async function addSoapMake(herdId: string, name: string, made: number, ready: number) {
+  const { data: recipe, error } = await admin
+    .from('soap_recipes')
+    .insert({ herd_id: herdId, name, ingredients: [], lye_oz: 5.76, superfat_pct: 5, cure_days: 42 })
+    .select()
+    .single()
+  if (error) throw error
+  const { data: make } = await admin
+    .from('soap_makes')
+    .insert({
+      herd_id: herdId,
+      soap_recipe_id: recipe.id,
+      made_on: isoDate(made),
+      ready_on: isoDate(ready),
+      ingredients: [],
+      lye_oz: 5.76,
+      superfat_pct: 5,
+    })
+    .select()
+    .single()
+  return make!
+}
+
 async function careTypeId(herdId: string, name: string) {
   const { data } = await admin.from('care_types').select('id').eq('herd_id', herdId).eq('name', name).single()
   return data!.id
@@ -130,4 +154,29 @@ test('the month title opens month and year wheels, like iOS', async ({ page, her
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'This month' }).click()
   await expect(page.getByRole('button', { name: thisMonth })).toBeVisible()
+})
+
+test('soap coming ready shows on Today and the calendar, under a Soap filter', async ({ page, herd }) => {
+  const make = await addSoapMake(herd.id, 'Lavender bar', -40, 2)
+  await addSoapMake(herd.id, 'Oatmeal bar', -39, 3)
+  const title = /Lavender bar \(.*\) ready/
+  const other = /Oatmeal bar \(.*\) ready/
+
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: title })).toBeVisible()
+  await page.getByRole('link', { name: title }).click()
+  await expect(page).toHaveURL(new RegExp(`/soap/makes/${make.id}$`))
+
+  await page.goto(`/calendar?month=${isoDate(2).slice(0, 7)}`)
+  await expect(page.getByRole('link', { name: title })).toBeVisible()
+  await page.getByRole('button', { name: 'Soap', exact: true }).click()
+  await expect(page.getByRole('link', { name: title })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Soap', exact: true }).click()
+  await expect(page.getByRole('link', { name: title })).toBeVisible()
+
+  // Marked finished, it leaves the calendar.
+  await admin.from('soap_makes').update({ finished_on: isoDate() }).eq('id', make.id)
+  await page.reload()
+  await expect(page.getByRole('link', { name: other })).toBeVisible()
+  await expect(page.getByRole('link', { name: title })).toHaveCount(0)
 })

@@ -17,6 +17,7 @@ const ICONS: Record<EventKind, string> = {
   treated: 'i-lucide-pill',
   'test-day': 'i-lucide-flask-conical',
   'cheese-ready': 'i-lucide-cylinder',
+  'soap-ready': 'i-lucide-soap-dispenser-droplet',
   'chore-due': 'i-lucide-list-checks',
   'chore-done': 'i-lucide-check',
 }

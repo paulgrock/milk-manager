@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(20);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'owner@example.com'),
@@ -79,6 +79,9 @@ update soap_oils set sap_naoh = 0.5 where name = 'Coconut oil';
 select is((select sap_naoh from soap_oils where name = 'Coconut oil'), 0.1727, 'only owners change a SAP value');
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+select lives_ok($$
+  insert into finance_entries (herd_id, kind, category, occurred_on, amount_cents) select id, 'income', 'soap_sale', '2026-12-11', 1200 from herds
+$$, 'soap sales are an income category');
 select throws_ok($$ delete from soap_recipes $$, '23503', null, 'a recipe with makes can''t be deleted, only hidden');
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c', 'stranger@example.com');

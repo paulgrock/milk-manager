@@ -165,6 +165,14 @@ test('helpers see no finances at all', async ({ browser, herd }) => {
   }
 })
 
+test('soap sales are their own income category', async ({ page, herd }) => {
+  await page.goto('/finances')
+  await addEntry(page, 'Income', { category: 'Soap sales', amount: '36', what: 'Six bars' })
+  await expect(page.getByRole('button', { name: /Six bars.*Soap sales.*\$36\.00/ })).toBeVisible()
+  const saved = await admin.from('finance_entries').select('kind, category, amount_cents').eq('herd_id', herd.id)
+  expect(saved.data).toEqual([{ kind: 'income', category: 'soap_sale', amount_cents: 3600 }])
+})
+
 test('the cheese card values the year’s makes and what’s on hand, by cheese and by month', async ({ page, herd }) => {
   const typeId = async (name: string) =>
     (await admin.from('cheese_types').select('id').eq('herd_id', herd.id).eq('name', name).single()).data!.id

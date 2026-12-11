@@ -284,4 +284,54 @@ describe('buildEvents', () => {
     const events = buildEvents(input, '2026-10-21', '2026-11-30')
     expect(events.map((e) => e.href)).toEqual(['/cheese/makes/aging'])
   })
+  it('shows soap coming ready, and past ready dates as records, not finished makes', () => {
+    const make = (id: string, made_on: string, ready_on: string, finished_on: string | null = null) => ({
+      id,
+      herd_id: 'h',
+      soap_recipe_id: 'r',
+      made_on,
+      ready_on,
+      ingredients: [],
+      lye_oz: 5.76,
+      superfat_pct: 5,
+      milk_oz: null,
+      bars: null,
+      bars_estimate: null,
+      price_per_bar_cents: null,
+      notes: null,
+      finished_on,
+      created_by: null,
+      created_at: '',
+    })
+    const recipe = {
+      id: 'r',
+      herd_id: 'h',
+      name: 'Goat milk bar',
+      ingredients: [],
+      lye_oz: 5.76,
+      lye_concentration_pct: 31,
+      superfat_pct: 5,
+      cure_days: 42,
+      bars_per_batch: 10,
+      price_per_bar_cents: 600,
+      steps: null,
+      hidden: false,
+      created_by: null,
+      created_at: '',
+    }
+    const input = {
+      ...base,
+      soapRecipes: [recipe],
+      soapMakes: [
+        make('curing', '2026-10-01', '2026-11-12'),
+        make('cured', '2026-09-01', '2026-10-13'),
+        make('done', '2026-09-10', '2026-10-22', '2026-10-21'),
+      ],
+    }
+    const events = buildEvents(input, '2026-10-01', '2026-11-30')
+    expect(events.map((e) => [e.href, e.title, e.group, e.done])).toEqual([
+      ['/soap/makes/cured', 'Goat milk bar (Sep 1, 2026) ready', 'soap', true],
+      ['/soap/makes/curing', 'Goat milk bar (Oct 1, 2026) ready', 'soap', false],
+    ])
+  })
 })

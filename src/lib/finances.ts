@@ -9,6 +9,7 @@ export const CATEGORIES: Record<FinanceKind, Record<string, string>> = {
   income: {
     milk: 'Milk sales',
     cheese_sale: 'Cheese sales',
+    soap_sale: 'Soap sales',
     kid_sale: 'Kid sales',
     goat_sale: 'Goat sales',
     stud_service: 'Stud service',
