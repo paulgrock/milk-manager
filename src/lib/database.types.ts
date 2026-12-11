@@ -733,14 +733,14 @@ isOneToOne: false
                   ]
                 },"soap_makes": {
                   Row: {
-                    "bars": number | null,"bars_estimate": number | null,"created_at": string,"created_by": string | null,"finished_on": string | null,"herd_id": string,"id": string,"ingredients": NonNullable<Json>,"lye_grams": number,"made_on": string,"milk_grams": number | null,"notes": string | null,"price_per_bar_cents": number | null,"ready_on": string,"soap_recipe_id": string,"superfat_pct": number
+                    "bars": number | null,"bars_estimate": number | null,"created_at": string,"created_by": string | null,"finished_on": string | null,"herd_id": string,"id": string,"ingredients": NonNullable<Json>,"lye_oz": number,"made_on": string,"milk_oz": number | null,"notes": string | null,"price_per_bar_cents": number | null,"ready_on": string,"soap_recipe_id": string,"superfat_pct": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "bars"?: number | null,"bars_estimate"?: number | null,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id": string,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_grams": number,"made_on": string,"milk_grams"?: number | null,"notes"?: string | null,"price_per_bar_cents"?: number | null,"ready_on": string,"soap_recipe_id": string,"superfat_pct": number
+                    "bars"?: number | null,"bars_estimate"?: number | null,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id": string,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_oz": number,"made_on": string,"milk_oz"?: number | null,"notes"?: string | null,"price_per_bar_cents"?: number | null,"ready_on": string,"soap_recipe_id": string,"superfat_pct": number
                   }
                   Update: {
-                    "bars"?: number | null,"bars_estimate"?: number | null,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id"?: string,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_grams"?: number,"made_on"?: string,"milk_grams"?: number | null,"notes"?: string | null,"price_per_bar_cents"?: number | null,"ready_on"?: string,"soap_recipe_id"?: string,"superfat_pct"?: number
+                    "bars"?: number | null,"bars_estimate"?: number | null,"created_at"?: string,"created_by"?: string | null,"finished_on"?: string | null,"herd_id"?: string,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_oz"?: number,"made_on"?: string,"milk_oz"?: number | null,"notes"?: string | null,"price_per_bar_cents"?: number | null,"ready_on"?: string,"soap_recipe_id"?: string,"superfat_pct"?: number
                   }
                   Relationships: [
                     {
@@ -759,14 +759,14 @@ isOneToOne: false
                   ]
                 },"soap_oils": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"herd_id": string,"hidden": boolean,"id": string,"name": string,"sap_naoh": number | null,"sap_source": string | null,"sort_order": number
+                    "created_at": string,"created_by": string | null,"herd_id": string,"hidden": boolean,"id": string,"limit_note": string | null,"max_pct": number | null,"name": string,"price_per_oz_cents": number | null,"sap_naoh": number | null,"sap_source": string | null,"sort_order": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"herd_id": string,"hidden"?: boolean,"id"?: string,"name": string,"sap_naoh"?: number | null,"sap_source"?: string | null,"sort_order"?: number
+                    "created_at"?: string,"created_by"?: string | null,"herd_id": string,"hidden"?: boolean,"id"?: string,"limit_note"?: string | null,"max_pct"?: number | null,"name": string,"price_per_oz_cents"?: number | null,"sap_naoh"?: number | null,"sap_source"?: string | null,"sort_order"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"name"?: string,"sap_naoh"?: number | null,"sap_source"?: string | null,"sort_order"?: number
+                    "created_at"?: string,"created_by"?: string | null,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"limit_note"?: string | null,"max_pct"?: number | null,"name"?: string,"price_per_oz_cents"?: number | null,"sap_naoh"?: number | null,"sap_source"?: string | null,"sort_order"?: number
                   }
                   Relationships: [
                     {
@@ -779,14 +779,14 @@ isOneToOne: false
                   ]
                 },"soap_recipes": {
                   Row: {
-                    "bars_per_batch": number | null,"created_at": string,"created_by": string | null,"cure_days": number,"herd_id": string,"hidden": boolean,"id": string,"ingredients": NonNullable<Json>,"lye_grams": number,"name": string,"price_per_bar_cents": number | null,"steps": string | null,"superfat_pct": number
+                    "bars_per_batch": number | null,"created_at": string,"created_by": string | null,"cure_days": number,"herd_id": string,"hidden": boolean,"id": string,"ingredients": NonNullable<Json>,"lye_oz": number,"name": string,"price_per_bar_cents": number | null,"steps": string | null,"superfat_pct": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id": string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_grams": number,"name": string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
+                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id": string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_oz": number,"name": string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
                   }
                   Update: {
-                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_grams"?: number,"name"?: string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
+                    "bars_per_batch"?: number | null,"created_at"?: string,"created_by"?: string | null,"cure_days"?: number,"herd_id"?: string,"hidden"?: boolean,"id"?: string,"ingredients"?: NonNullable<Json>,"lye_oz"?: number,"name"?: string,"price_per_bar_cents"?: number | null,"steps"?: string | null,"superfat_pct"?: number
                   }
                   Relationships: [
                     {

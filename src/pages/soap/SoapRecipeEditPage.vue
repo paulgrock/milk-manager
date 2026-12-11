@@ -8,7 +8,7 @@ import {
   fromRows,
   lyeCheck,
   newRow,
-  parseGrams,
+  parseOz,
   parsePercent,
   readIngredients,
   readRows,
@@ -53,7 +53,7 @@ watch(
     Object.assign(form, {
       name: r?.name ?? '',
       rows: r ? toRows(readIngredients(r.ingredients)) : [newRow(), newRow()],
-      lye: r ? String(Number(r.lye_grams)) : '',
+      lye: r ? String(Number(r.lye_oz)) : '',
       superfat: String(r ? Number(r.superfat_pct) : 5),
       cureDays: r?.cure_days ?? 42,
       bars: r?.bars_per_batch != null ? String(r.bars_per_batch) : '',
@@ -67,7 +67,7 @@ watch(
 
 // The check follows the form as it's typed.
 const check = computed(() => {
-  const lye = parseGrams(form.lye)
+  const lye = parseOz(form.lye)
   const superfat = parsePercent(form.superfat, 0, 30)
   if (!lye.ok || lye.value == null || superfat == null) return null
   return lyeCheck(readRows(form.rows, data.value.oils), lye.value, data.value.oils, superfat, lyePurity.value)
@@ -80,7 +80,7 @@ async function submit() {
   if (!ingredients.ok) return toast.add({ color: 'error', title: ingredients.message })
   if (!ingredients.ingredients.some((i) => i.oil_id))
     return toast.add({ color: 'error', title: 'Add at least one oil from the farm’s list' })
-  const lye = parseGrams(form.lye, 'Lye')
+  const lye = parseOz(form.lye, 'Lye')
   if (!lye.ok) return toast.add({ color: 'error', title: lye.message })
   if (lye.value == null) return toast.add({ color: 'error', title: 'Enter the lye from your lye calculator' })
   const superfat = parsePercent(form.superfat, 0, 30)
@@ -97,7 +97,7 @@ async function submit() {
       values: {
         name,
         ingredients: writeIngredients(ingredients.ingredients),
-        lye_grams: lye.value,
+        lye_oz: lye.value,
         superfat_pct: superfat,
         cure_days: form.cureDays,
         bars_per_batch: bars,
@@ -120,7 +120,7 @@ async function setHidden(hidden: boolean) {
   try {
     await saveRecipe.mutateAsync({
       id: recipe.value!.id,
-      values: { name: recipe.value!.name, lye_grams: recipe.value!.lye_grams, hidden },
+      values: { name: recipe.value!.name, lye_oz: recipe.value!.lye_oz, hidden },
     })
   } catch (e) {
     toast.add({ color: 'error', title: 'Could not save', description: (e as Error).message })
@@ -169,15 +169,15 @@ async function onDelete() {
       <UCard>
         <div class="space-y-4">
           <UFormField label="Name" required>
-            <UInput v-model="form.name" maxlength="60" placeholder="Lavender oatmeal…" class="w-full" />
+            <UInput v-model="form.name" maxlength="60" placeholder="Capraccino…" class="w-full" />
           </UFormField>
 
           <IngredientsEditor v-model="form.rows" :oils="data.oils" />
 
           <div class="grid grid-cols-2 gap-3">
             <UFormField label="Lye (NaOH)" required help="From your calculator">
-              <UInput v-model="form.lye" inputmode="decimal" class="w-full" aria-label="Lye in grams">
-                <template #trailing><span class="text-xs text-muted">g</span></template>
+              <UInput v-model="form.lye" inputmode="decimal" class="w-full" aria-label="Lye in ounces">
+                <template #trailing><span class="text-xs text-muted">oz</span></template>
               </UInput>
             </UFormField>
             <UFormField label="Superfat" required>

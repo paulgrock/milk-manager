@@ -4,13 +4,13 @@ import { useToast } from '@nuxt/ui/composables'
 import { useSoapData, useSoapMutations } from '@/composables/useSoap'
 import { formatDate, todayISO } from '@/lib/dates'
 import {
-  batchGrams,
+  batchOz,
   cureLabel,
   fromRows,
-  gramsLabel,
+  ozLabel,
   lyeCheck,
   milkInIngredients,
-  parseGrams,
+  parseOz,
   readIngredients,
   readRows,
   readyDate,
@@ -56,8 +56,8 @@ const milkEdited = ref(false)
 // The ingredients stay a short summary until opened to change them for this make.
 const editingIngredients = ref(false)
 const priceText = (cents: number | null | undefined) => (cents ? (cents / 100).toFixed(2) : '')
-const num = (n: number) => String(+n.toFixed(1))
-const milkText = (grams: number | null) => (grams ? num(grams) : '')
+const num = (n: number) => String(+n.toFixed(2))
+const milkText = (oz: number | null) => (oz ? num(oz) : '')
 
 const recipe = computed(() => data.value.recipes.find((r) => r.id === form.recipeId))
 const recipes = computed(() => data.value.recipes.filter((r) => !r.hidden || r.id === form.recipeId))
@@ -70,12 +70,12 @@ const ingredients = computed(() => readRows(form.rows, data.value.oils))
 function fromRecipe() {
   const r = recipe.value
   if (!r) return
-  const usual = batchGrams(readIngredients(r.ingredients))
+  const usual = batchOz(readIngredients(r.ingredients))
   const scaled = scaleRecipe(r, usual)
   Object.assign(form, {
     batch: num(usual),
     rows: toRows(scaled.ingredients),
-    lye: num(scaled.lyeGrams),
+    lye: num(scaled.lyeOz),
     superfat: Number(r.superfat_pct),
     barsEstimate: scaled.barsEstimate,
   })
@@ -92,10 +92,10 @@ watch(open, (isOpen) => {
     madeOn: m?.made_on ?? todayISO(),
     readyOn: m?.ready_on ?? todayISO(),
     rows: m ? toRows(readIngredients(m.ingredients)) : [],
-    batch: m ? num(batchGrams(readIngredients(m.ingredients))) : '',
-    lye: m ? num(Number(m.lye_grams)) : '',
+    batch: m ? num(batchOz(readIngredients(m.ingredients))) : '',
+    lye: m ? num(Number(m.lye_oz)) : '',
     superfat: m ? Number(m.superfat_pct) : 5,
-    milk: m?.milk_grams != null ? num(Number(m.milk_grams)) : '',
+    milk: m?.milk_oz != null ? num(Number(m.milk_oz)) : '',
     barsEstimate: m?.bars_estimate ?? null,
     bars: m?.bars != null ? String(m.bars) : '',
     price: priceText(m?.price_per_bar_cents),
@@ -122,8 +122,8 @@ watch(
 
 // A different batch size scales every amount, the lye and the estimated bars with it.
 function onBatchChange() {
-  const batch = parseGrams(form.batch, 'Batch size')
-  const current = batchGrams(ingredients.value)
+  const batch = parseOz(form.batch, 'Batch size')
+  const current = batchOz(ingredients.value)
   if (!batch.ok || batch.value == null || !current) {
     form.batch = num(current)
     if (!batch.ok) toast.add({ color: 'error', title: batch.message })
@@ -132,19 +132,19 @@ function onBatchChange() {
   const factor = batch.value / current
   if (factor === 1) return
   form.rows = scaleRows(form.rows, factor)
-  const lye = parseGrams(form.lye)
+  const lye = parseOz(form.lye)
   if (lye.ok && lye.value != null) form.lye = num(lye.value * factor)
   if (!milkEdited.value) form.milk = milkText(milkInIngredients(readRows(form.rows, data.value.oils)))
   if (form.barsEstimate != null) form.barsEstimate = Math.max(1, Math.round(form.barsEstimate * factor))
 }
 // Changing an oil's amount by hand changes the batch size.
 watch(ingredients, (items) => {
-  const batch = batchGrams(items)
+  const batch = batchOz(items)
   if (batch && Number(form.batch) !== batch) form.batch = num(batch)
 })
 
 const check = computed(() => {
-  const lye = parseGrams(form.lye)
+  const lye = parseOz(form.lye)
   if (!lye.ok || lye.value == null) return null
   return lyeCheck(ingredients.value, lye.value, data.value.oils, form.superfat, lyePurity.value)
 })
@@ -155,10 +155,10 @@ async function submit() {
     return toast.add({ color: 'error', title: 'Ready date can’t be before the day it was made' })
   const items = fromRows(form.rows, data.value.oils)
   if (!items.ok) return toast.add({ color: 'error', title: items.message })
-  const lye = parseGrams(form.lye, 'Lye')
+  const lye = parseOz(form.lye, 'Lye')
   if (!lye.ok) return toast.add({ color: 'error', title: lye.message })
   if (lye.value == null) return toast.add({ color: 'error', title: 'Enter the lye used' })
-  const milk = parseGrams(form.milk, 'Milk used')
+  const milk = parseOz(form.milk, 'Milk used')
   if (!milk.ok) return toast.add({ color: 'error', title: milk.message })
   const bars = form.bars.trim() ? Number(form.bars) : null
   if (bars != null && !(Number.isInteger(bars) && bars >= 0 && bars <= 10000))
@@ -174,9 +174,9 @@ async function submit() {
         made_on: form.madeOn,
         ready_on: form.readyOn,
         ingredients: writeIngredients(items.ingredients),
-        lye_grams: lye.value,
+        lye_oz: lye.value,
         superfat_pct: form.superfat,
-        milk_grams: milk.value,
+        milk_oz: milk.value,
         bars_estimate: form.barsEstimate,
         bars,
         price_per_bar_cents: price,
@@ -237,15 +237,15 @@ async function onDelete() {
                 v-model="form.batch"
                 inputmode="decimal"
                 class="w-full"
-                aria-label="Batch size in grams"
+                aria-label="Batch size in ounces"
                 @change="onBatchChange"
               >
-                <template #trailing><span class="text-xs text-muted">g</span></template>
+                <template #trailing><span class="text-xs text-muted">oz</span></template>
               </UInput>
             </UFormField>
             <UFormField label="Lye (NaOH)" required>
-              <UInput v-model="form.lye" inputmode="decimal" class="w-full" aria-label="Lye in grams">
-                <template #trailing><span class="text-xs text-muted">g</span></template>
+              <UInput v-model="form.lye" inputmode="decimal" class="w-full" aria-label="Lye in ounces">
+                <template #trailing><span class="text-xs text-muted">oz</span></template>
               </UInput>
             </UFormField>
           </div>
@@ -261,7 +261,7 @@ async function onDelete() {
               <ul class="text-sm space-y-0.5" data-testid="make-ingredients">
                 <li v-for="row in form.rows" :key="row.key" class="flex gap-2">
                   <span class="flex-1 min-w-0">{{ row.name }}</span>
-                  <span class="tabular-nums text-muted">{{ gramsLabel(Number(row.grams)) }}</span>
+                  <span class="tabular-nums text-muted">{{ ozLabel(Number(row.oz)) }}</span>
                 </li>
               </ul>
             </template>
@@ -274,10 +274,10 @@ async function onDelete() {
               v-model="form.milk"
               inputmode="decimal"
               class="w-full"
-              aria-label="Milk used in grams"
+              aria-label="Milk used in ounces"
               @update:model-value="milkEdited = true"
             >
-              <template #trailing><span class="text-xs text-muted">g</span></template>
+              <template #trailing><span class="text-xs text-muted">oz</span></template>
             </UInput>
           </UFormField>
           <UFormField label="Bars" :hint="form.barsEstimate ? 'Once cut' : 'Optional'">

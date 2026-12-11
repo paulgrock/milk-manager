@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(18);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'owner@example.com'),
@@ -23,39 +23,52 @@ select results_eq(
   'a new herd starts with the farm''s oils, matched to Bramble Berry'
 );
 select is((select lye_purity_pct from herds), 97.0, 'lye purity starts at 97%, like Bramble Berry');
+select is(
+  (select (max_pct, limit_note)::text from soap_oils where name = 'Coconut oil'),
+  '(15.0,"More dries the skin")',
+  'a new herd''s oils start with the farm''s limits'
+);
+select throws_ok($$ update soap_oils set max_pct = 0 where name = 'Beeswax' $$, '23514', null, 'a max is above 0%');
 
 select lives_ok($$
-  insert into soap_recipes (herd_id, name, ingredients, lye_grams)
+  insert into soap_recipes (herd_id, name, ingredients, lye_oz)
   select h.id, 'Goat milk bar',
     jsonb_build_array(
-      jsonb_build_object('oil_id', o.id, 'name', o.name, 'grams', 600),
-      jsonb_build_object('oil_id', null, 'name', 'Goat milk', 'grams', 322)),
-    144
+      jsonb_build_object('oil_id', o.id, 'name', o.name, 'oz', 21),
+      jsonb_build_object('oil_id', null, 'name', 'Goat milk', 'oz', 11)),
+    5.08
   from herds h join soap_oils o on o.herd_id = h.id and o.name = 'Pomace olive oil'
 $$, 'an owner writes a recipe');
 select is((select (superfat_pct, cure_days)::text from soap_recipes), '(5.0,42)', 'a recipe starts at 5% superfat and 42 days'' cure');
 select throws_ok($$
-  insert into soap_recipes (herd_id, name, ingredients, lye_grams)
-  select id, 'Bad', '[{"name": "Olive", "grams": 0}]', 100 from herds
+  insert into soap_recipes (herd_id, name, ingredients, lye_oz)
+  select id, 'Bad', '[{"name": "Olive", "oz": 0}]', 5 from herds
 $$, '23514', null, 'every ingredient weighs something');
 select throws_ok($$
-  insert into soap_recipes (herd_id, name, ingredients, lye_grams)
-  select id, 'Bad', '[{"name": "Olive", "grams": "lots"}]', 100 from herds
-$$, '23514', null, 'grams are a number');
+  insert into soap_recipes (herd_id, name, ingredients, lye_oz)
+  select id, 'Bad', '[{"name": "Olive", "oz": "lots"}]', 5 from herds
+$$, '23514', null, 'ounces are a number');
 select throws_ok($$
-  insert into soap_recipes (herd_id, name, ingredients, lye_grams)
-  select id, 'Bad', '[{"oil_id": "olive", "name": "Olive", "grams": 5}]', 100 from herds
+  insert into soap_recipes (herd_id, name, ingredients, lye_oz)
+  select id, 'Bad', '[{"oil_id": "olive", "name": "Olive", "oz": 5}]', 5 from herds
 $$, '23514', null, 'an oil is linked by its id');
+select throws_ok($$
+  insert into soap_recipes (herd_id, name, ingredients, lye_oz)
+  select id, 'Bad', '[{"name": "Olive", "grams": 600}]', 5 from herds
+$$, '23514', null, 'ingredients are weighed in ounces, not grams');
+select throws_ok($$
+  insert into soap_recipes (herd_id, name, lye_oz) select id, 'Bad', 4001 from herds
+$$, '23514', null, 'lye is in ounces');
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b', 'helper@example.com');
 select public.accept_invite((select id from public.pending_invites() limit 1));
 
 select throws_ok($$
-  insert into soap_recipes (herd_id, name, lye_grams) select id, 'Helper bar', 100 from herds
+  insert into soap_recipes (herd_id, name, lye_oz) select id, 'Helper bar', 5 from herds
 $$, '42501', null, 'only owners write recipes');
 select lives_ok($$
-  insert into soap_makes (herd_id, soap_recipe_id, made_on, ready_on, ingredients, lye_grams, superfat_pct)
-  select herd_id, id, '2026-12-09', '2027-01-20', ingredients, lye_grams, superfat_pct from soap_recipes
+  insert into soap_makes (herd_id, soap_recipe_id, made_on, ready_on, ingredients, lye_oz, superfat_pct)
+  select herd_id, id, '2026-12-09', '2027-01-20', ingredients, lye_oz, superfat_pct from soap_recipes
 $$, 'a helper records a make');
 select lives_ok($$ insert into soap_oils (herd_id, name) select id, 'Lard' from herds $$, 'a helper adds an oil');
 select throws_ok($$

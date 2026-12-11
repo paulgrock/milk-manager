@@ -13,7 +13,7 @@ export type SoapMake = Tables['soap_makes']['Row']
 export interface Ingredient {
   oil_id: string | null
   name: string
-  grams: number
+  oz: number
 }
 
 /** Ingredients as stored (jsonb), read back into a typed list. */
@@ -21,25 +21,52 @@ export function readIngredients(json: Json): Ingredient[] {
   if (!Array.isArray(json)) return []
   return json.flatMap((i) => {
     if (!i || typeof i !== 'object' || Array.isArray(i)) return []
-    const { oil_id, name, grams } = i as Record<string, unknown>
-    if (typeof name !== 'string' || typeof grams !== 'number') return []
-    return [{ oil_id: typeof oil_id === 'string' ? oil_id : null, name, grams }]
+    const { oil_id, name, oz } = i as Record<string, unknown>
+    if (typeof name !== 'string' || typeof oz !== 'number') return []
+    return [{ oil_id: typeof oil_id === 'string' ? oil_id : null, name, oz }]
   })
 }
 
 /** Ingredients ready to store. */
 export const writeIngredients = (items: Ingredient[]): Json[] =>
-  items.map(({ oil_id, name, grams }) => ({ oil_id, name: name.trim(), grams }))
+  items.map(({ oil_id, name, oz }) => ({ oil_id, name: name.trim(), oz }))
 
-/** The batch size: the total weight of the oils, in grams. */
-export function batchGrams(ingredients: Ingredient[]): number {
-  return round1(ingredients.reduce((sum, i) => sum + (i.oil_id ? i.grams : 0), 0))
+/** The batch size: the total weight of the oils, in ounces. */
+export function batchOz(ingredients: Ingredient[]): number {
+  return round2(ingredients.reduce((sum, i) => sum + (i.oil_id ? i.oz : 0), 0))
 }
 
 /** Each oil's share of the batch, as a whole percent; null for ingredients that aren't oils. */
 export function oilPercent(ingredient: Ingredient, batch: number): number | null {
   if (!ingredient.oil_id || !batch) return null
-  return Math.round((ingredient.grams / batch) * 100)
+  return Math.round((ingredient.oz / batch) * 100)
+}
+
+/**
+ * When an oil is more of the batch than its limit: "over its 15% limit. More dries the skin".
+ * Null within the limit, for an oil with no limit, and for ingredients that aren't oils.
+ */
+export function oilLimitWarning(
+  ingredient: Ingredient,
+  batch: number,
+  oils: Pick<SoapOil, 'id' | 'max_pct' | 'limit_note'>[],
+): string | null {
+  const oil = oils.find((o) => o.id === ingredient.oil_id)
+  const pct = oilPercent(ingredient, batch)
+  if (!oil || oil.max_pct == null || pct == null || pct <= Number(oil.max_pct)) return null
+  const limit = `over its ${Number(oil.max_pct)}% limit`
+  return oil.limit_note ? `${limit}. ${oil.limit_note}` : limit
+}
+
+/** An oil's settings in one line: "SAP 0.1727 · Up to 15% · $0.40/oz", or "No SAP value". */
+export function oilSummary(oil: Pick<SoapOil, 'sap_naoh' | 'max_pct' | 'price_per_oz_cents'>): string {
+  return [
+    oil.sap_naoh != null ? `SAP ${Number(oil.sap_naoh).toFixed(4)}` : 'No SAP value',
+    oil.max_pct != null && Number(oil.max_pct) < 100 ? `Up to ${Number(oil.max_pct)}%` : '',
+    oil.price_per_oz_cents ? `${formatMoney(oil.price_per_oz_cents)}/oz` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /** How far the written lye may be from what the oils need before the check flags it. */
@@ -54,7 +81,7 @@ export type LyeCheck =
   | { status: 'incomplete'; missing: string[] }
 
 /**
- * What the oils say the lye should be: oil grams × SAP value, added up, less the
+ * What the oils say the lye should be: oil weight × SAP value, added up, less the
  * superfat, divided by the lye's purity. Matches Bramble Berry's calculator when
  * the SAP values and purity are matched to it (docs/soap-oils.md).
  */
@@ -63,7 +90,7 @@ export function expectedLye(
   oils: Pick<SoapOil, 'id' | 'name' | 'sap_naoh'>[],
   superfatPct: number,
   purityPct: number,
-): { grams: number } | { missing: string[] } {
+): { oz: number } | { missing: string[] } {
   const byId = new Map(oils.map((o) => [o.id, o]))
   const used = ingredients.filter((i) => i.oil_id)
   if (!used.length) return { missing: [] }
@@ -72,24 +99,24 @@ export function expectedLye(
   for (const i of used) {
     const sap = byId.get(i.oil_id!)?.sap_naoh
     if (sap == null) missing.push(i.name)
-    else naoh += i.grams * Number(sap)
+    else naoh += i.oz * Number(sap)
   }
   if (missing.length) return { missing }
-  return { grams: (naoh * (1 - superfatPct / 100)) / (purityPct / 100) }
+  return { oz: (naoh * (1 - superfatPct / 100)) / (purityPct / 100) }
 }
 
 /** The lye check: the written lye against what the oils, superfat and lye purity say it should be. */
 export function lyeCheck(
   ingredients: Ingredient[],
-  lyeGrams: number,
+  lyeOz: number,
   oils: Pick<SoapOil, 'id' | 'name' | 'sap_naoh'>[],
   superfatPct: number,
   purityPct: number,
 ): LyeCheck {
   const result = expectedLye(ingredients, oils, superfatPct, purityPct)
   if ('missing' in result) return { status: 'incomplete', missing: result.missing }
-  const expected = round1(result.grams)
-  const diffPct = ((lyeGrams - result.grams) / result.grams) * 100
+  const expected = round2(result.oz)
+  const diffPct = ((lyeOz - result.oz) / result.oz) * 100
   return {
     status: Math.abs(diffPct) <= LYE_TOLERANCE_PCT ? 'ok' : 'off',
     expected,
@@ -97,44 +124,44 @@ export function lyeCheck(
   }
 }
 
-/** "Matches the oils (144.0 g)", "3.2% more than the oils need (144.0 g)", "Can't check: Coffee oil has no SAP value". */
+/** "Matches the oils (5.08 oz)", "3.2% more than the oils need (5.08 oz)", "Can't check: Coffee oil has no SAP value". */
 export function lyeCheckLabel(check: LyeCheck): string {
   if (check.status === 'incomplete') {
     if (!check.missing.length) return 'Can’t check: no oils yet'
     const names = check.missing.join(', ')
     return `Can’t check: ${names} ${check.missing.length === 1 ? 'has' : 'have'} no SAP value`
   }
-  const expected = `${check.expected.toFixed(1)} g`
+  const expected = `${check.expected.toFixed(2)} oz`
   if (check.status === 'ok') return `Matches the oils (${expected})`
   return `${Math.abs(check.diffPct)}% ${check.diffPct > 0 ? 'more' : 'less'} than the oils need (${expected})`
 }
 
-const round1 = (n: number) => Math.round(n * 10) / 10
+const round2 = (n: number) => Math.round(n * 100) / 100
 
-/** Every amount × factor, to a tenth of a gram. */
+/** Every amount × factor, to a hundredth of an ounce. */
 export function scaleIngredients(ingredients: Ingredient[], factor: number): Ingredient[] {
-  return ingredients.map((i) => ({ ...i, grams: round1(i.grams * factor) }))
+  return ingredients.map((i) => ({ ...i, oz: round2(i.oz * factor) }))
 }
 
 /** A recipe scaled to a batch size: its ingredients, lye and estimated bars, as a new make starts. */
 export function scaleRecipe(
-  recipe: Pick<SoapRecipe, 'ingredients' | 'lye_grams' | 'bars_per_batch'>,
+  recipe: Pick<SoapRecipe, 'ingredients' | 'lye_oz' | 'bars_per_batch'>,
   batch: number,
-): { ingredients: Ingredient[]; lyeGrams: number; barsEstimate: number | null } {
+): { ingredients: Ingredient[]; lyeOz: number; barsEstimate: number | null } {
   const ingredients = readIngredients(recipe.ingredients)
-  const usual = batchGrams(ingredients)
+  const usual = batchOz(ingredients)
   const factor = usual ? batch / usual : 1
   return {
     ingredients: scaleIngredients(ingredients, factor),
-    lyeGrams: round1(Number(recipe.lye_grams) * factor),
+    lyeOz: round2(Number(recipe.lye_oz) * factor),
     barsEstimate: recipe.bars_per_batch ? Math.max(1, Math.round(recipe.bars_per_batch * factor)) : null,
   }
 }
 
 /** The milk in a make's ingredients (any non-oil ingredient named "…milk…"), to start milk used from. */
 export function milkInIngredients(ingredients: Ingredient[]): number | null {
-  const grams = ingredients.filter((i) => !i.oil_id && /milk/i.test(i.name)).reduce((sum, i) => sum + i.grams, 0)
-  return grams ? round1(grams) : null
+  const oz = ingredients.filter((i) => !i.oil_id && /milk/i.test(i.name)).reduce((sum, i) => sum + i.oz, 0)
+  return oz ? round2(oz) : null
 }
 
 /** The made date plus the recipe's cure time. */
@@ -149,9 +176,9 @@ export function cureLabel(days: number): string {
   return days === 1 ? '1 day' : `${days} days`
 }
 
-/** "1,234 g", "450.5 g". */
-export function gramsLabel(grams: number): string {
-  return `${Number(grams).toLocaleString(undefined, { maximumFractionDigits: 1 })} g`
+/** "35.27 oz", "16 oz". */
+export function ozLabel(oz: number): string {
+  return `${Number(oz).toLocaleString(undefined, { maximumFractionDigits: 2 })} oz`
 }
 
 /** "$6.00/bar", or '' when no price is set. */
@@ -190,17 +217,18 @@ export const STATUS_LABELS: Record<SoapStatus, string> = {
   finished: 'Finished',
 }
 
-/** Reads a grams box: blank is none; "450", "12.5" or "12,5". */
-export function parseGrams(
+/** Reads an ounces box: blank is none; "16", "12.5" or "12,5". */
+export function parseOz(
   text: string,
   what = 'Amount',
 ): { ok: true; value: number | null } | { ok: false; message: string } {
   const t = text.trim().replace(',', '.')
   if (!t) return { ok: true, value: null }
   const value = Number(t)
-  if (!/^\d*\.?\d+$/.test(t) || !(value > 0) || value > 100000)
-    return { ok: false, message: `${what} must be a number of grams above 0` }
-  return { ok: true, value: round1(value) }
+  if (!/^\d*\.?\d+$/.test(t) || !(value > 0) || value > 4000)
+    return { ok: false, message: `${what} must be a number of ounces above 0` }
+  const oz = round2(value)
+  return oz > 0 ? { ok: true, value: oz } : { ok: false, message: `${what} must be at least 0.01 oz` }
 }
 
 /** Reads a percent box (superfat, lye purity): "5", "5.5", "5%". */
@@ -211,19 +239,19 @@ export function parsePercent(text: string, min: number, max: number): number | n
   return value >= min && value <= max ? value : null
 }
 
-/** An ingredient being edited: its name (an oil's name links it to that oil) and grams as typed. */
+/** An ingredient being edited: its name (an oil's name links it to that oil) and ounces as typed. */
 export interface IngredientRow {
   key: number
   name: string
-  grams: string
+  oz: string
 }
 
 let nextKey = 0
-export const newRow = (name = '', grams = ''): IngredientRow => ({ key: ++nextKey, name, grams })
+export const newRow = (name = '', oz = ''): IngredientRow => ({ key: ++nextKey, name, oz })
 
-const gramsText = (g: number) => String(+g.toFixed(1))
+const ozText = (oz: number) => String(+oz.toFixed(2))
 
-export const toRows = (items: Ingredient[]): IngredientRow[] => items.map((i) => newRow(i.name, gramsText(i.grams)))
+export const toRows = (items: Ingredient[]): IngredientRow[] => items.map((i) => newRow(i.name, ozText(i.oz)))
 
 /** The oil a typed name matches, ignoring case. */
 export function oilNamed<T extends Pick<SoapOil, 'name'>>(name: string, oils: T[]): T | undefined {
@@ -242,13 +270,13 @@ export function fromRows(
   const ingredients: Ingredient[] = []
   for (const row of rows) {
     const name = row.name.trim()
-    if (!name && !row.grams.trim()) continue
+    if (!name && !row.oz.trim()) continue
     if (!name) return { ok: false, message: 'Every ingredient needs a name' }
-    const grams = parseGrams(row.grams, name)
-    if (!grams.ok) return grams
-    if (grams.value == null) return { ok: false, message: `How many grams of ${name}?` }
+    const oz = parseOz(row.oz, name)
+    if (!oz.ok) return oz
+    if (oz.value == null) return { ok: false, message: `How many ounces of ${name}?` }
     const oil = oilNamed(name, oils)
-    ingredients.push({ oil_id: oil?.id ?? null, name: oil?.name ?? name, grams: grams.value })
+    ingredients.push({ oil_id: oil?.id ?? null, name: oil?.name ?? name, oz: oz.value })
   }
   return { ok: true, ingredients }
 }
@@ -256,17 +284,17 @@ export function fromRows(
 /** Rows as far as they can be read, for a live batch total and lye check while typing. */
 export function readRows(rows: IngredientRow[], oils: Pick<SoapOil, 'id' | 'name'>[]): Ingredient[] {
   return rows.flatMap((row) => {
-    const grams = parseGrams(row.grams)
-    if (!row.name.trim() || !grams.ok || grams.value == null) return []
+    const oz = parseOz(row.oz)
+    if (!row.name.trim() || !oz.ok || oz.value == null) return []
     const oil = oilNamed(row.name, oils)
-    return [{ oil_id: oil?.id ?? null, name: oil?.name ?? row.name.trim(), grams: grams.value }]
+    return [{ oil_id: oil?.id ?? null, name: oil?.name ?? row.name.trim(), oz: oz.value }]
   })
 }
 
 /** Rows with every amount × factor. */
 export function scaleRows(rows: IngredientRow[], factor: number): IngredientRow[] {
   return rows.map((r) => {
-    const g = parseGrams(r.grams)
-    return g.ok && g.value != null ? { ...r, grams: gramsText(g.value * factor) } : r
+    const oz = parseOz(r.oz)
+    return oz.ok && oz.value != null ? { ...r, oz: ozText(oz.value * factor) } : r
   })
 }

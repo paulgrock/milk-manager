@@ -7,9 +7,9 @@ import { formatDate, todayISO } from '@/lib/dates'
 import {
   STATUS_LABELS,
   barsLabel,
-  batchGrams,
+  batchOz,
   cureLabel,
-  gramsLabel,
+  ozLabel,
   lyeCheck,
   makeBars,
   oilPercent,
@@ -27,12 +27,12 @@ const { query, data, lyePurity } = useSoapData()
 
 const recipe = computed(() => data.value.recipes.find((r) => r.id === route.params.recipe))
 const ingredients = computed(() => (recipe.value ? readIngredients(recipe.value.ingredients) : []))
-const batch = computed(() => batchGrams(ingredients.value))
+const batch = computed(() => batchOz(ingredients.value))
 const check = computed(() =>
   recipe.value
     ? lyeCheck(
         ingredients.value,
-        Number(recipe.value.lye_grams),
+        Number(recipe.value.lye_oz),
         data.value.oils,
         Number(recipe.value.superfat_pct),
         lyePurity.value,
@@ -94,15 +94,15 @@ const modalOpen = ref(false)
                 />{{ item.name }}
               </span>
               <span v-if="item.oil_id" class="text-xs text-muted">{{ oilPercent(item, batch) }}%</span>
-              <span class="tabular-nums w-20 text-end">{{ gramsLabel(item.grams) }}</span>
+              <span class="tabular-nums w-20 text-end">{{ ozLabel(item.oz) }}</span>
             </li>
             <li class="flex flex-wrap items-baseline gap-x-3 py-1.5 font-medium">
               <span class="flex-1 min-w-32">Lye (NaOH)</span>
               <span class="text-xs text-muted font-normal">{{ Number(recipe.superfat_pct) }}% superfat</span>
-              <span class="tabular-nums w-20 text-end">{{ gramsLabel(Number(recipe.lye_grams)) }}</span>
+              <span class="tabular-nums w-20 text-end">{{ ozLabel(Number(recipe.lye_oz)) }}</span>
             </li>
           </ul>
-          <p class="text-sm text-muted mt-1">Batch size {{ gramsLabel(batch) }} of oils</p>
+          <p class="text-sm text-muted mt-1">Batch size {{ ozLabel(batch) }} of oils</p>
         </div>
         <LyeCheckNote v-if="check" :check="check" />
         <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
@@ -131,7 +131,7 @@ const modalOpen = ref(false)
           <span class="flex-1 min-w-40">
             {{ formatDate(make.made_on) }}
             <span class="text-muted">
-              · {{ gramsLabel(batchGrams(readIngredients(make.ingredients)))
+              · {{ ozLabel(batchOz(readIngredients(make.ingredients)))
               }}<template v-if="makeBars(make)"> · {{ barsLabel(makeBars(make)!) }}</template></span
             >
           </span>

@@ -46,6 +46,7 @@ declare module 'vue' {
     MilkTestsCard: typeof import('./src/components/milk/MilkTestsCard.vue')['default']
     MonthYearPicker: typeof import('./src/components/MonthYearPicker.vue')['default']
     NotesField: typeof import('./src/components/NotesField.vue')['default']
+    OilModal: typeof import('./src/components/soap/OilModal.vue')['default']
     OilSettings: typeof import('./src/components/soap/OilSettings.vue')['default']
     PasskeysCard: typeof import('./src/components/PasskeysCard.vue')['default']
     PedigreeChart: typeof import('./src/components/goats/PedigreeChart.vue')['default']

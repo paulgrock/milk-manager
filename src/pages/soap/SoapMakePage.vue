@@ -8,8 +8,8 @@ import { readyLabel } from '@/lib/cheese'
 import {
   STATUS_ICONS,
   barsLabel,
-  batchGrams,
-  gramsLabel,
+  batchOz,
+  ozLabel,
   lyeCheck,
   makeBars,
   pricePerBarLabel,
@@ -40,7 +40,7 @@ const check = computed(() =>
   make.value
     ? lyeCheck(
         ingredients.value,
-        Number(make.value.lye_grams),
+        Number(make.value.lye_oz),
         data.value.oils,
         Number(make.value.superfat_pct),
         lyePurity.value,
@@ -67,7 +67,7 @@ function markFinished() {
         soap_recipe_id: m.soap_recipe_id,
         made_on: m.made_on,
         ready_on: m.ready_on,
-        lye_grams: m.lye_grams,
+        lye_oz: m.lye_oz,
         superfat_pct: m.superfat_pct,
         finished_on: today,
       },
@@ -130,10 +130,10 @@ function markFinished() {
           <dt class="text-muted">Ready</dt>
           <dd>{{ formatDate(make.ready_on) }}</dd>
           <dt class="text-muted">Batch size</dt>
-          <dd>{{ gramsLabel(batchGrams(ingredients)) }}</dd>
+          <dd>{{ ozLabel(batchOz(ingredients)) }}</dd>
           <dt class="text-muted">Milk used</dt>
           <dd>
-            <template v-if="make.milk_grams != null">{{ gramsLabel(Number(make.milk_grams)) }}</template>
+            <template v-if="make.milk_oz != null">{{ ozLabel(Number(make.milk_oz)) }}</template>
             <span v-else class="text-muted">None</span>
           </dd>
           <dt class="text-muted">Bars</dt>
@@ -170,12 +170,12 @@ function markFinished() {
                 class="inline-block size-3.5 text-muted me-1 align-[-2px]"
               />{{ item.name }}
             </span>
-            <span class="tabular-nums">{{ gramsLabel(item.grams) }}</span>
+            <span class="tabular-nums">{{ ozLabel(item.oz) }}</span>
           </li>
           <li class="flex flex-wrap gap-x-3 py-1.5 font-medium">
             <span class="flex-1 min-w-0">Lye (NaOH)</span>
             <span class="text-xs text-muted font-normal self-center">{{ Number(make.superfat_pct) }}% superfat</span>
-            <span class="tabular-nums">{{ gramsLabel(Number(make.lye_grams)) }}</span>
+            <span class="tabular-nums">{{ ozLabel(Number(make.lye_oz)) }}</span>
           </li>
         </ul>
         <LyeCheckNote v-if="check" :check="check" class="mt-3" />

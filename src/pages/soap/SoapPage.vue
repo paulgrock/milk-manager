@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { useHerd } from '@/composables/useHerd'
 import { useSoapData, useSoapMutations } from '@/composables/useSoap'
 import { formatDate, todayISO } from '@/lib/dates'
 import { isReadySoon, readyLabel } from '@/lib/cheese'
-import { STATUS_ICONS, barsLabel, cureLabel, makeBars, parsePercent, soapStatus } from '@/lib/soap'
+import { STATUS_ICONS, barsLabel, cureLabel, makeBars, parsePercent, soapStatus, type SoapOil } from '@/lib/soap'
+import OilModal from '@/components/soap/OilModal.vue'
 import OilSettings from '@/components/soap/OilSettings.vue'
 import SoapMakeModal from '@/components/soap/SoapMakeModal.vue'
 
@@ -13,7 +14,7 @@ const today = todayISO()
 const toast = useToast()
 const { isOwner } = useHerd()
 const { query, data, lyePurity } = useSoapData()
-const { saveOil, saveLyePurity } = useSoapMutations()
+const { saveLyePurity } = useSoapMutations()
 
 // Each recipe with its makes coming ready in the next week, soonest first.
 const byRecipe = computed(() =>
@@ -29,28 +30,12 @@ const listed = computed(() => byRecipe.value.filter((r) => r.total || !r.recipe.
 
 const modalOpen = ref(false)
 
-// The oil list: anyone can add an oil; only owners set SAP values, rename and hide.
-const draft = reactive({ name: '', sap: '' })
-async function addOil() {
-  const name = draft.name.trim()
-  if (!name) return
-  const t = draft.sap.trim().replace(',', '.')
-  const sap = t ? Number(t) : null
-  if (sap !== null && (!/^\d*\.?\d+$/.test(t) || sap <= 0 || sap >= 1))
-    return toast.add({ color: 'error', title: 'SAP value must be between 0 and 1, such as 0.1300' })
-  try {
-    await saveOil.mutateAsync({
-      values: { name, sap_naoh: isOwner.value ? sap : null, sort_order: data.value.oils.length + 1 },
-    })
-    Object.assign(draft, { name: '', sap: '' })
-  } catch (e) {
-    const message = (e as Error).message
-    toast.add({
-      color: 'error',
-      title: 'Could not add',
-      description: message.includes('duplicate') ? 'That oil is already in the list.' : message,
-    })
-  }
+// The oil list: anyone can add an oil; only owners edit or hide one.
+const oilOpen = ref(false)
+const editingOil = ref<SoapOil | null>(null)
+function openOil(oil: SoapOil | null) {
+  editingOil.value = oil
+  oilOpen.value = true
 }
 
 function updatePurity(e: Event) {
@@ -154,31 +139,17 @@ function updatePurity(e: Event) {
         <template #header>
           <h2 class="font-semibold">Oils</h2>
           <p class="text-sm text-muted">
-            The oils the farm’s recipes use, each with its SAP value: grams of sodium hydroxide per gram of oil. The lye
-            check uses these.
+            The oils the farm’s recipes use, each with its SAP value: ounces of sodium hydroxide per ounce of oil. The
+            lye check uses these, and a recipe warns when an oil is more of the batch than its max.
             {{ isOwner ? '' : 'Only owners can change a SAP value.' }}
           </p>
         </template>
         <ul class="divide-y divide-default -my-2">
           <li v-for="o in data.oils" :key="o.id" class="py-2">
-            <OilSettings v-if="isOwner" :oil="o" />
-            <div v-else class="flex flex-wrap items-center gap-x-3" :class="o.hidden ? 'opacity-60' : ''">
-              <span class="flex-1 font-medium">{{ o.name }}</span>
-              <span class="text-sm text-muted tabular-nums">{{
-                o.sap_naoh != null ? Number(o.sap_naoh).toFixed(4) : 'No SAP value'
-              }}</span>
-            </div>
+            <OilSettings :oil="o" :editable="isOwner" @edit="openOil(o)" />
           </li>
         </ul>
-        <form class="flex flex-wrap items-end gap-2 mt-4" @submit.prevent="addOil">
-          <UFormField label="Add an oil" class="flex-1 min-w-40">
-            <UInput v-model="draft.name" placeholder="Lard, avocado oil…" maxlength="60" class="w-full" />
-          </UFormField>
-          <UFormField v-if="isOwner" label="SAP value">
-            <UInput v-model="draft.sap" inputmode="decimal" placeholder="0.1300" class="w-24" />
-          </UFormField>
-          <UButton type="submit" variant="soft" :loading="saveOil.isPending.value">Add</UButton>
-        </form>
+        <UButton class="mt-4" size="sm" variant="soft" icon="i-lucide-plus" @click="openOil(null)">Add oil</UButton>
 
         <div class="mt-4 pt-4 border-t border-default flex flex-wrap items-center gap-x-3 gap-y-1">
           <p class="flex-1 min-w-48 text-sm">
@@ -201,5 +172,6 @@ function updatePurity(e: Event) {
     </template>
 
     <SoapMakeModal v-model:open="modalOpen" />
+    <OilModal v-model:open="oilOpen" :oil="editingOil" />
   </div>
 </template>

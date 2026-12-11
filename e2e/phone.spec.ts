@@ -30,10 +30,10 @@ test('main pages fit a phone screen', async ({ page, owner, herd }) => {
       herd_id: herd.id,
       name: 'Lavender oatmeal goat milk with honey',
       ingredients: [
-        ...oils!.map((o) => ({ oil_id: o.id, name: o.name, grams: 500 })),
-        { oil_id: null, name: 'Lavender and peppermint essential oil blend', grams: 30 },
+        ...oils!.map((o) => ({ oil_id: o.id, name: o.name, oz: 18 })),
+        { oil_id: null, name: 'Lavender and peppermint essential oil blend', oz: 1 },
       ],
-      lye_grams: 150,
+      lye_oz: 5.3,
       steps: 'A long step about freezing the milk into cubes so it doesn’t scorch when the lye goes in',
     })
     .select()
@@ -46,7 +46,7 @@ test('main pages fit a phone screen', async ({ page, owner, herd }) => {
       made_on: isoDate(-2),
       ready_on: isoDate(40),
       ingredients: recipe!.ingredients,
-      lye_grams: 150,
+      lye_oz: 5.3,
       superfat_pct: 5,
     })
     .select('id')
