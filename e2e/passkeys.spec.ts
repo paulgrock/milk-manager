@@ -31,7 +31,8 @@ test('add a passkey in Settings, then sign in with it instead of an email code',
   await expect(page).toHaveURL(/\/login/)
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByText(`Owner of ${herd.name}`)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText(herd.name)
 
   // One passkey on her account, on the server.
   const { data } = await admin.auth.admin.passkey.listPasskeys({ userId: owner.id })

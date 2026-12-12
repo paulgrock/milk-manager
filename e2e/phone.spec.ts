@@ -257,6 +257,45 @@ test('a helper who picked Finances in another herd gets a usual tab in its place
   }
 })
 
+test('on a 375px phone, Today keeps its date beside the title and the milk card on one row', async ({
+  page,
+  owner,
+  herd,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const { goat } = await addDoeInMilk(owner, herd.id, 'Clover')
+  await admin.from('milk_weights').insert([
+    { herd_id: herd.id, goat_id: goat.id, milked_on: isoDate(), milking: 1, weight_g: 1250 },
+    { herd_id: herd.id, goat_id: goat.id, milked_on: isoDate(), milking: 2, weight_g: 1100 },
+  ])
+  await page.goto('/')
+
+  const title = page.getByRole('heading', { name: 'Today' })
+  const date = page.getByText(
+    new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+    { exact: true },
+  )
+  await expect(title).toBeVisible()
+  await expect(date).toBeVisible()
+  const h = (await title.boundingBox())!
+  const d = (await date.boundingBox())!
+  expect(d.y).toBeLessThan(h.y + h.height) // same line, not wrapped below
+  await expect(page.getByText(/ of /).filter({ hasText: herd.name })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Record kidding' })).toHaveCount(0)
+
+  // Just the total and the chevron: no AM/PM split to push the chevron onto its own line.
+  const card = page.getByRole('link', { name: /Milk today/ })
+  await expect(card).toContainText('1 doe in milk')
+  await expect(card).not.toContainText('AM')
+  await expect(card).not.toContainText('PM')
+  const total = card.locator('p.text-3xl')
+  const chevron = card.locator('svg').last()
+  const t = (await total.boundingBox())!
+  const c = (await chevron.boundingBox())!
+  expect(c.y).toBeLessThan(t.y + t.height)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+})
+
 test('the milk totals sit just above the tab bar', async ({ page, owner, herd }) => {
   await addDoeInMilk(owner, herd.id, 'Clover')
   await page.goto('/milk')

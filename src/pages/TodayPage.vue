@@ -9,13 +9,13 @@ import { inHerdOn } from '@/lib/goats'
 import { formatDate, todayISO } from '@/lib/dates'
 import { addDays } from '@/lib/breeding'
 import { needsAttention } from '@/lib/calendar'
-import { AM, PM, formatWeight, lactationOn } from '@/lib/milk'
+import { formatWeight, lactationOn } from '@/lib/milk'
 import PendingInvites from '@/components/PendingInvites.vue'
 import CalendarEventItem from '@/components/CalendarEventItem.vue'
 import LogCareModal from '@/components/health/LogCareModal.vue'
 
 const WEEK = 7
-const { herd, role } = useHerd()
+const { herd } = useHerd()
 const { user } = useAuth()
 
 const today = todayISO()
@@ -29,11 +29,7 @@ const inMilk = computed(
     (goats.data.value ?? []).filter((g) => inHerdOn(g, today) && lactationOn(lactations.data.value ?? [], g.id, today))
       .length,
 )
-const milk = computed(() => {
-  const rows = day.data.value ?? []
-  const sum = (m: number) => rows.filter((r) => r.milking === m).reduce((s, r) => s + r.weight_g, 0)
-  return { am: sum(AM), pm: sum(PM), total: rows.reduce((s, r) => s + r.weight_g, 0) }
-})
+const milkTotal = computed(() => (day.data.value ?? []).reduce((s, r) => s + r.weight_g, 0))
 
 const { events, loading } = useCalendarEvents(today, addDays(today, WEEK))
 const attention = computed(() => needsAttention(events.value, today))
@@ -55,29 +51,25 @@ const weekday = (iso: string) => {
 <template>
   <div class="space-y-4">
     <PendingInvites />
-    <div class="flex flex-wrap items-end gap-2">
-      <div class="flex-1">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div class="flex flex-1 items-baseline gap-2">
         <h1 class="text-2xl font-semibold">Today</h1>
-        <p class="text-muted">
-          {{ formatDate(today) }} · {{ role === 'owner' ? 'Owner' : 'Helper' }} of {{ herd?.name }}
-        </p>
+        <p class="text-muted whitespace-nowrap">{{ formatDate(today) }}</p>
       </div>
-      <UButton to="/milk" icon="i-lucide-milk">Enter milk</UButton>
-      <UButton variant="soft" icon="i-lucide-clipboard-check" @click="careOpen = true">Log care</UButton>
-      <UButton variant="soft" icon="i-lucide-baby" to="/breeding/kidding">Record kidding</UButton>
+      <div class="flex gap-2">
+        <UButton to="/milk" icon="i-lucide-milk">Enter milk</UButton>
+        <UButton variant="soft" icon="i-lucide-clipboard-check" @click="careOpen = true">Log care</UButton>
+      </div>
     </div>
 
     <RouterLink to="/milk" class="block">
       <UCard class="hover:bg-elevated/40">
-        <div class="flex flex-wrap items-end gap-x-6 gap-y-1">
-          <div>
+        <div class="flex items-center gap-3">
+          <div class="min-w-0 flex-1">
             <p class="text-sm text-muted">Milk today · {{ inMilk }} {{ inMilk === 1 ? 'doe' : 'does' }} in milk</p>
-            <p class="text-3xl font-semibold tabular-nums">{{ formatWeight(milk.total, unit, true) }}</p>
+            <p class="text-3xl font-semibold tabular-nums">{{ formatWeight(milkTotal, unit, true) }}</p>
           </div>
-          <div class="text-sm text-muted tabular-nums">
-            AM {{ formatWeight(milk.am, unit) }} · PM {{ formatWeight(milk.pm, unit) }}
-          </div>
-          <UIcon name="i-lucide-chevron-right" class="ms-auto size-5 text-muted" />
+          <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
         </div>
       </UCard>
     </RouterLink>

@@ -62,7 +62,8 @@ test('an invited helper joins and gets a read-only view of herd settings', async
     await expect(helperPage.getByText(`You're invited to ${herd.name}`)).toBeVisible()
     await helperPage.getByRole('button', { name: 'Join' }).click()
     await expect(helperPage).toHaveURL(/\/$/)
-    await expect(helperPage.getByText(`Helper of ${herd.name}`)).toBeVisible()
+    await expect(helperPage.getByRole('heading', { name: 'Today' })).toBeVisible()
+    await expect(helperPage.getByRole('banner')).toContainText(herd.name)
 
     await helperPage.goto('/settings')
     await expect(helperPage.getByLabel('Herd or farm name')).toBeDisabled()
@@ -106,7 +107,8 @@ base('someone with an account and no herd yet can start one', async ({ browser }
     await page.getByLabel('Herd or farm name').fill('Sunny Acres')
     await page.getByRole('button', { name: 'Create herd' }).click()
     await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByText('Owner of Sunny Acres')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+    await expect(page.getByRole('banner')).toContainText('Sunny Acres')
   } finally {
     await context.close()
     await deleteUser(user)
