@@ -22,6 +22,7 @@ export const CATEGORIES: Record<FinanceKind, Record<string, string>> = {
     registration: 'Registration and testing',
     equipment: 'Equipment',
     stud_fee: 'Stud fees',
+    making_supplies: 'Cheese and soap supplies',
     other_expense: 'Other expense',
   },
 }

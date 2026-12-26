@@ -15,6 +15,7 @@ import { goatFullName, goatName } from '@/lib/goats'
 import { categoryLabel, formatMoney, toCsv, yearSummary, type FinanceEntry } from '@/lib/finances'
 import EntryModal, { type EntryDraft } from '@/components/finances/EntryModal.vue'
 import CheeseValueCard from '@/components/finances/CheeseValueCard.vue'
+import MilkCostCard from '@/components/finances/MilkCostCard.vue'
 import SoapValueCard from '@/components/finances/SoapValueCard.vue'
 
 const { herd, isOwner } = useHerd()
@@ -191,6 +192,7 @@ function downloadCsv() {
         </template>
       </UAlert>
 
+      <MilkCostCard :year="year" :entries="entries" />
       <CheeseValueCard :year="year" :sales-cents="cheeseSales" />
       <SoapValueCard :year="year" :sales-cents="soapSales" />
 

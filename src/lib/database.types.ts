@@ -848,6 +848,14 @@ isOneToOne: false
       referencedColumns: ["id","herd_id"]
     }
                   ]
+                },"milk_month_totals": {
+                  Row: {
+                    "first_milked_on": string | null,"herd_id": string | null,"month": string | null,"total_g": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Functions: {

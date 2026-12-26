@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(9);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'owner@example.com'),
@@ -43,6 +43,11 @@ select throws_ok($$
   insert into finance_entries (herd_id, kind, category, occurred_on, amount_cents, breeding_id)
   values (current_setting('test.herd_id')::uuid, 'expense', 'stud_fee', '2026-03-01', 7500, '20000000-0000-0000-0000-000000000001')
 $$, '23505', null, 'but only once');
+
+select lives_ok($$
+  insert into finance_entries (herd_id, kind, category, occurred_on, amount_cents)
+  values (current_setting('test.herd_id')::uuid, 'expense', 'making_supplies', '2026-06-01', 4000)
+$$, 'cheese and soap supplies are their own expense category');
 
 -- Helper ------------------------------------------------------------------------
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b', 'helper@example.com');

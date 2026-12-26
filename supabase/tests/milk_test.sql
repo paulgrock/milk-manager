@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'owner@example.com'),
@@ -111,10 +111,20 @@ select is(pg_temp.day('10000000-0000-0000-0000-000000000001', '2026-10-20'), '1:
 select throws_ok($$ update goats set sex = 'wether' where id = '10000000-0000-0000-0000-000000000001' $$,
   '23514', null, 'a doe with milk records stays a doe');
 
+-- Monthly totals ---------------------------------------------------------------------
+select public.record_milking('10000000-0000-0000-0000-000000000001', '2026-08-30', 0::smallint, 2000);
+select public.record_milking('10000000-0000-0000-0000-000000000001', '2026-08-29', 1::smallint, 1500);
+select public.record_milking('10000000-0000-0000-0000-000000000001', '2026-09-01', 1::smallint, 900);
+select results_eq(
+  $$ select month, total_g, first_milked_on from milk_month_totals where month < '2026-10-01' order by month $$,
+  $$ values ('2026-08-01'::date, 3500::bigint, '2026-08-29'::date), ('2026-09-01'::date, 900::bigint, '2026-09-01'::date) $$,
+  'a herd''s milk adds up by month');
+
 -- Stranger -------------------------------------------------------------------------
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c', 'stranger@example.com');
 select throws_ok($$ select public.record_milking('10000000-0000-0000-0000-000000000001', '2026-10-23', 1::smallint, 1000) $$,
   'P0002', 'Goat not found', 'a stranger cannot record milk for another herd');
+select is_empty($$ select 1 from milk_month_totals $$, 'a stranger cannot see another herd''s monthly milk');
 
 select * from finish();
 rollback;

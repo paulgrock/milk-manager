@@ -193,6 +193,19 @@ Built in three PRs:
    what's on hand (not finished), by recipe or by month. Bars not counted yet use the estimate and show with a ~.
    Not counted in profit.
 
+## 16. Milk cost per gallon (built, not live yet)
+
+A card on Finances, owners only: what a gallon of the herd's milk costs in feed (with minerals) and in all running
+costs, for the chosen year or the last 12 months (this month and the 11 before it). Expenses ÷ milk weights at 8.6 lb a
+gallon, with each category's share. Not by month, since one hay purchase feeds many months.
+
+- Counting starts at the first whole month of milk records ("Since Nov 1, 2026"), and the card waits until that month
+  is over. Later dry months count.
+- Equipment and **Cheese and soap supplies** (a new expense category) are listed but left out. Older supplies filed
+  under Other expense need moving by hand.
+- It covers the whole herd, all recorded milk counts (withheld milk too), and kid and goat sales aren't taken off.
+- Later: use it to price the milk in each cheese and soap make, to show margin.
+
 ## Whole-app review (2026-10-31)
 
 Reviewed after Cheese went live: bundle sizes, unused code and packages, repeated code, data loading, offline

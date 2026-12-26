@@ -166,6 +166,18 @@ _Avoid_: Bank feed, statement, download
 An income or expense that came from a Money Manager export. Its date, amount and payee are changed in Money Manager. Its category, goat and notes are changed here.
 _Avoid_: Bank entry, synced entry
 
+**Milk cost per gallon**:
+What it costs the farm to produce a gallon of milk: expenses divided by all the milk recorded, sold or not, at 8.6 lb a gallon. It's shown for feed alone (with minerals) and for all running costs.
+_Avoid_: Milk price, break-even price
+
+**Running costs**:
+Every expense except equipment and cheese and soap supplies. They cover the whole herd, including bucks, kids and dry does.
+_Avoid_: Overhead, operating costs
+
+**Cheese and soap supplies**:
+What's bought to make cheese and soap, such as cultures, oils, lye and molds. Kept apart so it isn't counted as a cost of the milk.
+_Avoid_: Ingredients, making supplies
+
 ### Milk tests
 
 **Test sheet**:

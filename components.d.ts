@@ -40,6 +40,7 @@ declare module 'vue' {
     LogCareModal: typeof import('./src/components/health/LogCareModal.vue')['default']
     LyeCheckNote: typeof import('./src/components/soap/LyeCheckNote.vue')['default']
     MakeModal: typeof import('./src/components/cheese/MakeModal.vue')['default']
+    MilkCostCard: typeof import('./src/components/finances/MilkCostCard.vue')['default']
     MilkDayEditor: typeof import('./src/components/milk/MilkDayEditor.vue')['default']
     MilkEntryRow: typeof import('./src/components/milk/MilkEntryRow.vue')['default']
     MilkOrderModal: typeof import('./src/components/milk/MilkOrderModal.vue')['default']
