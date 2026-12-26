@@ -25,8 +25,9 @@ async function addEntry(
 test('records income and expenses and totals the year', async ({ page, herd }) => {
   await page.goto('/finances')
   await expect(page.getByText(`No income or expenses in ${year} yet.`)).toBeVisible()
-  // A herd that hasn't made cheese gets no cheese card.
+  // A herd that hasn't made cheese or soap gets no cheese or soap card.
   await expect(page.getByRole('heading', { name: 'Cheese' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Soap' })).toHaveCount(0)
 
   await addEntry(page, 'Expense', { amount: '120.50', what: 'Alfalfa pellets', party: 'Feed store' })
   await addEntry(page, 'Expense', { category: 'Vet and medicine', amount: '$85' })
@@ -223,6 +224,70 @@ test('the cheese card values the year’s makes and what’s on hand, by cheese 
 
   await page.getByRole('tab', { name: 'By month' }).click()
   await expect(rows).toHaveText([/^February~\$84\.0040 oz · 2 makes$/, /^January\$40\.0020 oz · 1 make$/])
+})
+
+test('the soap card values the year’s bars and what’s on hand, by recipe and by month', async ({ page, herd }) => {
+  const recipe = async (name: string, price_per_bar_cents: number | null) =>
+    (
+      await admin
+        .from('soap_recipes')
+        .insert({ herd_id: herd.id, name, lye_oz: 5, superfat_pct: 5, cure_days: 42, price_per_bar_cents })
+        .select('id')
+        .single()
+    ).data!.id
+  const [oatmeal, lavender, plain] = [
+    await recipe('Oatmeal', 700),
+    await recipe('Lavender', 600),
+    await recipe('Plain', null),
+  ]
+  const make = (soap_recipe_id: string, made_on: string, values: object) => ({
+    herd_id: herd.id,
+    soap_recipe_id,
+    made_on,
+    ready_on: made_on,
+    lye_oz: 5,
+    superfat_pct: 5,
+    ...values,
+  })
+  await admin.from('soap_makes').insert([
+    // Counted: 10 bars at $6.00 = $60.
+    make(lavender, `${year}-01-10`, { bars: 10, bars_estimate: 12, price_per_bar_cents: 600 }),
+    // Not cut yet: about 12 bars at $7.00 = $84; sold out already.
+    make(oatmeal, `${year}-02-05`, { bars_estimate: 12, price_per_bar_cents: 700, finished_on: `${year}-03-20` }),
+    // Counted, no price.
+    make(plain, `${year}-02-20`, { bars: 8 }),
+    // Last year's, still on the shelf: 5 bars at $5.00.
+    make(lavender, `${year - 1}-11-01`, { bars: 5, price_per_bar_cents: 500 }),
+  ])
+  await admin.from('finance_entries').insert({
+    herd_id: herd.id,
+    kind: 'income',
+    category: 'soap_sale',
+    occurred_on: `${year}-03-01`,
+    amount_cents: 3000,
+  })
+
+  await page.goto('/finances')
+  await expect(page.getByRole('heading', { name: 'Soap' })).toBeVisible()
+  await expect(page.getByTestId('soap-made')).toHaveText(`Made in ${year}~$144.0030 bars · 3 makes`)
+  await expect(page.getByTestId('soap-on-hand')).toHaveText('On hand now$85.0023 bars · 3 makes')
+  // Only the sale counts as income.
+  await expect(page.getByText(`Soap sales recorded ${year}$30.00`)).toBeVisible()
+  await expect(page.getByText(`Profit ${year}`).locator('..')).toContainText('$30.00')
+
+  const rows = page.getByRole('listitem').filter({ hasText: / bars? · / })
+  await expect(rows).toHaveText([
+    /^Oatmeal~\$84\.0012 bars · 1 make\$7\.00\/bar$/,
+    /^Lavender\$60\.0010 bars · 1 make\$6\.00\/bar$/,
+    /^PlainNo price8 bars · 1 make$/,
+  ])
+  await expect(
+    page.getByText('~ 1 of 3 makes not counted yet, so their bars are estimated. 1 make has no price.'),
+  ).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Set prices and bars' })).toHaveAttribute('href', '/soap')
+
+  await page.getByRole('tab', { name: 'By month' }).click()
+  await expect(rows).toHaveText([/^February~\$84\.0020 bars · 2 makes$/, /^January\$60\.0010 bars · 1 make$/])
 })
 
 const FEED = 'pX2mQw8LkT0aR4vN1cY7bA'

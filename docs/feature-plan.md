@@ -179,7 +179,7 @@ to the batch. Editing the recipe later leaves old makes alone. It also records *
 milk), **bars** (estimated, then counted), price per bar, notes, a ready date (make date plus cure time, editable) and
 Finished. `/soap` lists makes coming ready this week grouped by recipe, plus the recipe list; a recipe page shows the
 whole recipe with its lye check, then its makes; a make page shows its details with Edit and Mark finished. Ready dates
-show on Today and the calendar under a Soap filter; Finances gets a Soap sales category, and later a soap value card.
+show on Today and the calendar under a Soap filter; Finances gets a Soap sales category and a soap value card.
 Saving needs signal. Terms are in `GLOSSARY.md`.
 
 Built in three PRs:
@@ -189,7 +189,9 @@ Built in three PRs:
    Berry mixes in `docs/soap-oils.md`; the `/soap`, recipe and make pages and their forms; a Soap nav section; the
    farm's 10 oils from `docs/soap-oils.md`; Playwright tests.
 2. **Connections**: soap ready dates on Today and the calendar (Soap filter), and a Soap sales category in Finances.
-3. **Soap value card** on Finances (bars × price per bar), like the cheese one. Can wait.
+3. **Done:** **Soap value card** on Finances, like the cheese one: bars × price per bar for the year's makes and for
+   what's on hand (not finished), by recipe or by month. Bars not counted yet use the estimate and show with a ~.
+   Not counted in profit.
 
 ## Whole-app review (2026-10-31)
 

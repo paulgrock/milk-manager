@@ -59,6 +59,7 @@ declare module 'vue' {
     SaleModal: typeof import('./src/components/sales/SaleModal.vue')['default']
     ShareEditor: typeof import('./src/components/soap/ShareEditor.vue')['default']
     SoapMakeModal: typeof import('./src/components/soap/SoapMakeModal.vue')['default']
+    SoapValueCard: typeof import('./src/components/finances/SoapValueCard.vue')['default']
     TabBarCard: typeof import('./src/components/TabBarCard.vue')['default']
     TreatmentModal: typeof import('./src/components/health/TreatmentModal.vue')['default']
     TypeSettings: typeof import('./src/components/cheese/TypeSettings.vue')['default']

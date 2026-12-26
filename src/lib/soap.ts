@@ -397,3 +397,88 @@ export function sharePercent(ingredient: Ingredient, ingredients: Ingredient[]):
   const oilParts = ingredients.reduce((sum, i) => sum + (i.oil_id ? (i.parts ?? i.oz) : 0), 0)
   return oilParts ? Math.round(((ingredient.parts ?? ingredient.oz) / oilParts) * 100) : null
 }
+
+export interface SoapValueTotal {
+  /** Value of the makes that have both bars and a price per bar. */
+  cents: number
+  /** Bars of every make with bars, priced or not. */
+  bars: number
+  makes: number
+  /** Makes whose bars are estimated from the recipe, not counted yet. */
+  estimated: number
+  /** Some of the value comes from estimated bars. */
+  valueEstimated: boolean
+  /** Makes with bars but no price per bar. */
+  unpriced: number
+  /** Makes with no bars, counted or estimated. */
+  uncounted: number
+}
+
+const emptySoapTotal = (): SoapValueTotal => ({
+  cents: 0,
+  bars: 0,
+  makes: 0,
+  estimated: 0,
+  valueEstimated: false,
+  unpriced: 0,
+  uncounted: 0,
+})
+
+function addSoapTo(total: SoapValueTotal, make: SoapMake) {
+  total.makes += 1
+  const bars = makeBars(make)
+  if (!bars) {
+    total.uncounted += 1
+    return
+  }
+  total.bars += bars.bars
+  if (bars.estimated) total.estimated += 1
+  if (!make.price_per_bar_cents) total.unpriced += 1
+  else {
+    total.cents += bars.bars * make.price_per_bar_cents
+    if (bars.estimated) total.valueEstimated = true
+  }
+}
+
+export interface SoapValueSummary {
+  /** Makes made in the year, finished or not. */
+  made: SoapValueTotal
+  /** Makes not finished yet, from any year. */
+  onHand: SoapValueTotal
+  /** The year's makes by recipe, most valuable first. */
+  byRecipe: (SoapValueTotal & { recipe: SoapRecipe })[]
+  /** The year's makes by month made, newest first; only months with makes. */
+  byMonth: (SoapValueTotal & { month: number })[]
+}
+
+/** What the soap made in a year is worth (bars × price per bar), what's on hand now, and the year by recipe and by month. */
+export function soapValueSummary(recipes: SoapRecipe[], makes: SoapMake[], year: number): SoapValueSummary {
+  const recipeById = new Map(recipes.map((r) => [r.id, r]))
+  const made = emptySoapTotal()
+  const onHand = emptySoapTotal()
+  const byRecipe = new Map<string, SoapValueTotal & { recipe: SoapRecipe }>()
+  const byMonth = new Map<number, SoapValueTotal & { month: number }>()
+  for (const m of makes) {
+    if (!m.finished_on) addSoapTo(onHand, m)
+    if (Number(m.made_on.slice(0, 4)) !== year) continue
+    addSoapTo(made, m)
+    const recipe = recipeById.get(m.soap_recipe_id)
+    if (recipe) {
+      const r = byRecipe.get(recipe.id) ?? { ...emptySoapTotal(), recipe }
+      addSoapTo(r, m)
+      byRecipe.set(recipe.id, r)
+    }
+    const month = Number(m.made_on.slice(5, 7))
+    const mt = byMonth.get(month) ?? { ...emptySoapTotal(), month }
+    addSoapTo(mt, m)
+    byMonth.set(month, mt)
+  }
+  return {
+    made,
+    onHand,
+    byRecipe: [...byRecipe.values()].sort(
+      (a, b) => b.cents - a.cents || b.bars - a.bars || a.recipe.name.localeCompare(b.recipe.name),
+    ),
+    byMonth: [...byMonth.values()].sort((a, b) => b.month - a.month),
+  }
+}
