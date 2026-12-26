@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useMutationState, useQuery } from '@tans
 import { fetchAll, supabase, unwrap } from '@/lib/supabase'
 import { toISODate, parseDate } from '@/lib/dates'
 import type { DayTotal, EntryUnit, Lactation, MilkRow, WeightUnit } from '@/lib/milk'
+import type { MilkMonth } from '@/lib/milkCost'
 import { useLocalStorage } from '@vueuse/core'
 import { CLEAR_MILKING, RECORD_MILKING, milkKeys, type ClearVars, type RecordVars } from '@/lib/milkSync'
 import { useHerd } from './useHerd'
@@ -42,6 +43,25 @@ export function useHerdDayTotals(since: MaybeRefOrGetter<string>) {
     enabled: computed(() => !!herdId.value && !!toValue(since)),
     // Moving the start date (e.g. a wider chart window) keeps showing what's loaded instead of blanking.
     placeholderData: keepPreviousData,
+  })
+}
+
+/** The herd's milk by month, for all time. Only Finances uses it, so only owners load it. */
+export function useMilkMonths() {
+  const { herdId, isOwner } = useHerd()
+  return useQuery({
+    // Under the totals key, so a milk save refreshes it too.
+    queryKey: computed(() => [...milkKeys.totals(herdId.value), 'months'] as const),
+    queryFn: async (): Promise<MilkMonth[]> =>
+      // A view's columns are typed as nullable, but these never are.
+      unwrap(
+        await supabase
+          .from('milk_month_totals')
+          .select('month, total_g, first_milked_on')
+          .eq('herd_id', herdId.value)
+          .order('month'),
+      ) as MilkMonth[],
+    enabled: computed(() => !!herdId.value && isOwner.value),
   })
 }
 

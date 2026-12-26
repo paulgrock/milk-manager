@@ -31,6 +31,9 @@ import {
   oilNamed,
   readRows,
   scaleRows,
+  soapValueSummary,
+  type SoapMake,
+  type SoapRecipe,
   toRows,
 } from './soap'
 
@@ -355,5 +358,75 @@ describe('the recipe calculator', () => {
       { oil_id: null, name: 'Goat milk', oz: 12, liquid: true },
     ]
     expect(readIngredients(writeIngredients(items))).toEqual(items)
+  })
+})
+
+describe('soapValueSummary', () => {
+  const recipe = (id: string, name: string) => ({ id, name, price_per_bar_cents: null }) as SoapRecipe
+  const make = (over: Partial<SoapMake>) =>
+    ({
+      id: Math.random().toString(),
+      soap_recipe_id: 'oat',
+      made_on: '2026-10-01',
+      finished_on: null,
+      bars: null,
+      bars_estimate: null,
+      price_per_bar_cents: null,
+      ...over,
+    }) as SoapMake
+  const recipes = [recipe('oat', 'Oatmeal'), recipe('lav', 'Lavender')]
+
+  it('values counted and estimated bars, and counts what it could not value', () => {
+    const s = soapValueSummary(
+      recipes,
+      [
+        // Counted: 10 bars at $6.00.
+        make({ soap_recipe_id: 'lav', bars: 10, bars_estimate: 12, price_per_bar_cents: 600, made_on: '2026-09-05' }),
+        // Estimated: 12 bars at $7.00, finished.
+        make({ bars_estimate: 12, price_per_bar_cents: 700, finished_on: '2026-10-20' }),
+        // Counted but no price.
+        make({ bars: 8 }),
+        // No bars at all.
+        make({ soap_recipe_id: 'lav', price_per_bar_cents: 600 }),
+        // Last year, still on hand: 5 bars at $5.00.
+        make({ made_on: '2025-12-01', bars: 5, price_per_bar_cents: 500 }),
+      ],
+      2026,
+    )
+    expect(s.made).toEqual({
+      cents: 6000 + 8400,
+      bars: 30,
+      makes: 4,
+      estimated: 1,
+      valueEstimated: true,
+      unpriced: 1,
+      uncounted: 1,
+    })
+    expect(s.onHand).toEqual({
+      cents: 6000 + 2500,
+      bars: 23,
+      makes: 4,
+      estimated: 0,
+      valueEstimated: false,
+      unpriced: 1,
+      uncounted: 1,
+    })
+    expect(s.byRecipe.map((r) => [r.recipe.name, r.cents, r.bars, r.makes])).toEqual([
+      ['Oatmeal', 8400, 20, 2],
+      ['Lavender', 6000, 10, 2],
+    ])
+    expect(s.byMonth.map((m) => [m.month, m.cents, m.makes])).toEqual([
+      [10, 8400, 3],
+      [9, 6000, 1],
+    ])
+  })
+
+  it('marks a value as estimated only when estimated bars went into it', () => {
+    const s = soapValueSummary(
+      recipes,
+      [make({ bars: 10, price_per_bar_cents: 600 }), make({ bars_estimate: 12 })],
+      2026,
+    )
+    expect(s.made).toMatchObject({ cents: 6000, estimated: 1, valueEstimated: false, unpriced: 1 })
   })
 })

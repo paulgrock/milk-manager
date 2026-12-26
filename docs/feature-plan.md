@@ -179,7 +179,7 @@ to the batch. Editing the recipe later leaves old makes alone. It also records *
 milk), **bars** (estimated, then counted), price per bar, notes, a ready date (make date plus cure time, editable) and
 Finished. `/soap` lists makes coming ready this week grouped by recipe, plus the recipe list; a recipe page shows the
 whole recipe with its lye check, then its makes; a make page shows its details with Edit and Mark finished. Ready dates
-show on Today and the calendar under a Soap filter; Finances gets a Soap sales category, and later a soap value card.
+show on Today and the calendar under a Soap filter; Finances gets a Soap sales category and a soap value card.
 Saving needs signal. Terms are in `GLOSSARY.md`.
 
 Built in three PRs:
@@ -189,7 +189,22 @@ Built in three PRs:
    Berry mixes in `docs/soap-oils.md`; the `/soap`, recipe and make pages and their forms; a Soap nav section; the
    farm's 10 oils from `docs/soap-oils.md`; Playwright tests.
 2. **Connections**: soap ready dates on Today and the calendar (Soap filter), and a Soap sales category in Finances.
-3. **Soap value card** on Finances (bars × price per bar), like the cheese one. Can wait.
+3. **Done:** **Soap value card** on Finances, like the cheese one: bars × price per bar for the year's makes and for
+   what's on hand (not finished), by recipe or by month. Bars not counted yet use the estimate and show with a ~.
+   Not counted in profit.
+
+## 16. Milk cost per gallon (built, not live yet)
+
+A card on Finances, owners only: what a gallon of the herd's milk costs in feed (with minerals) and in all running
+costs, for the chosen year or the last 12 months (this month and the 11 before it). Expenses ÷ milk weights at 8.6 lb a
+gallon, with each category's share. Not by month, since one hay purchase feeds many months.
+
+- Counting starts at the first whole month of milk records ("Since Nov 1, 2026"), and the card waits until that month
+  is over. Later dry months count.
+- Equipment and **Cheese and soap supplies** (a new expense category) are listed but left out. Older supplies filed
+  under Other expense need moving by hand.
+- It covers the whole herd, all recorded milk counts (withheld milk too), and kid and goat sales aren't taken off.
+- Later: use it to price the milk in each cheese and soap make, to show margin.
 
 ## Whole-app review (2026-10-31)
 

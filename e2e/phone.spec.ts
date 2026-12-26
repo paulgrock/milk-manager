@@ -430,3 +430,26 @@ test('a pop-up form is drawn over the header and tab bar, so its title and Save 
     'title is hidden behind the header',
   ).toBe(true)
 })
+
+test('on a 375px phone, the milk cost card fits with big totals and long categories', async ({ page, owner, herd }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const { goat } = await addDoeInMilk(owner, herd.id, 'Clover', 100)
+  await admin
+    .from('milk_weights')
+    .insert(
+      [-99, -1].map((d) => ({ herd_id: herd.id, goat_id: goat.id, milked_on: isoDate(d), milking: 1, weight_g: 3901 })),
+    )
+  await admin.from('finance_entries').insert(
+    ['feed', 'minerals', 'registration', 'equipment', 'making_supplies'].map((category) => ({
+      herd_id: herd.id,
+      kind: 'expense' as const,
+      category,
+      occurred_on: isoDate(),
+      amount_cents: 1234567,
+    })),
+  )
+  await page.goto('/finances')
+  await page.getByRole('tab', { name: 'Last 12 months' }).click()
+  await expect(page.getByTestId('milk-left-out')).toContainText('Cheese and soap supplies$12,345.67')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+})

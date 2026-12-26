@@ -15,6 +15,8 @@ import { goatFullName, goatName } from '@/lib/goats'
 import { categoryLabel, formatMoney, toCsv, yearSummary, type FinanceEntry } from '@/lib/finances'
 import EntryModal, { type EntryDraft } from '@/components/finances/EntryModal.vue'
 import CheeseValueCard from '@/components/finances/CheeseValueCard.vue'
+import MilkCostCard from '@/components/finances/MilkCostCard.vue'
+import SoapValueCard from '@/components/finances/SoapValueCard.vue'
 
 const { herd, isOwner } = useHerd()
 const { byId } = useHerdGoats()
@@ -33,9 +35,10 @@ const summary = computed(() => yearSummary(entries.value, year.value))
 const yearEntries = computed(() => entries.value.filter((e) => Number(e.occurred_on.slice(0, 4)) === year.value))
 const maxCategory = computed(() => Math.max(1, ...summary.value.byCategory.map((c) => c.cents)))
 const monthName = (m: number) => new Date(2026, m - 1, 1).toLocaleDateString(undefined, { month: 'short' })
-const cheeseSales = computed(
-  () => summary.value.byCategory.find((c) => c.kind === 'income' && c.category === 'cheese_sale')?.cents ?? 0,
-)
+const salesIn = (category: string) =>
+  summary.value.byCategory.find((c) => c.kind === 'income' && c.category === category)?.cents ?? 0
+const cheeseSales = computed(() => salesIn('cheese_sale'))
+const soapSales = computed(() => salesIn('soap_sale'))
 const activeMonths = computed(() => summary.value.byMonth.filter((m) => m.income || m.expense))
 
 const goatLabel = (id: string | null) => {
@@ -189,7 +192,9 @@ function downloadCsv() {
         </template>
       </UAlert>
 
+      <MilkCostCard :year="year" :entries="entries" />
       <CheeseValueCard :year="year" :sales-cents="cheeseSales" />
+      <SoapValueCard :year="year" :sales-cents="soapSales" />
 
       <div class="grid md:grid-cols-2 gap-4 items-start">
         <UCard>

@@ -25,8 +25,11 @@ async function addEntry(
 test('records income and expenses and totals the year', async ({ page, herd }) => {
   await page.goto('/finances')
   await expect(page.getByText(`No income or expenses in ${year} yet.`)).toBeVisible()
-  // A herd that hasn't made cheese gets no cheese card.
+  // A herd that hasn't made cheese or soap gets no cheese or soap card.
   await expect(page.getByRole('heading', { name: 'Cheese' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Soap' })).toHaveCount(0)
+  // Nor a milk cost card without milk.
+  await expect(page.getByRole('heading', { name: 'Milk cost per gallon' })).toHaveCount(0)
 
   await addEntry(page, 'Expense', { amount: '120.50', what: 'Alfalfa pellets', party: 'Feed store' })
   await addEntry(page, 'Expense', { category: 'Vet and medicine', amount: '$85' })
@@ -158,6 +161,7 @@ test('helpers see no finances at all', async ({ browser, herd }) => {
     await page.goto('/finances')
     await expect(page.getByText('Only owners can see finances.')).toBeVisible()
     await expect(page.getByText('$50.00')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Milk cost per gallon' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Import' })).toHaveCount(0)
     await ctx.close()
   } finally {
@@ -223,6 +227,163 @@ test('the cheese card values the year’s makes and what’s on hand, by cheese 
 
   await page.getByRole('tab', { name: 'By month' }).click()
   await expect(rows).toHaveText([/^February~\$84\.0040 oz · 2 makes$/, /^January\$40\.0020 oz · 1 make$/])
+})
+
+test('the soap card values the year’s bars and what’s on hand, by recipe and by month', async ({ page, herd }) => {
+  const recipe = async (name: string, price_per_bar_cents: number | null) =>
+    (
+      await admin
+        .from('soap_recipes')
+        .insert({ herd_id: herd.id, name, lye_oz: 5, superfat_pct: 5, cure_days: 42, price_per_bar_cents })
+        .select('id')
+        .single()
+    ).data!.id
+  const [oatmeal, lavender, plain] = [
+    await recipe('Oatmeal', 700),
+    await recipe('Lavender', 600),
+    await recipe('Plain', null),
+  ]
+  const make = (soap_recipe_id: string, made_on: string, values: object) => ({
+    herd_id: herd.id,
+    soap_recipe_id,
+    made_on,
+    ready_on: made_on,
+    lye_oz: 5,
+    superfat_pct: 5,
+    ...values,
+  })
+  await admin.from('soap_makes').insert([
+    // Counted: 10 bars at $6.00 = $60.
+    make(lavender, `${year}-01-10`, { bars: 10, bars_estimate: 12, price_per_bar_cents: 600 }),
+    // Not cut yet: about 12 bars at $7.00 = $84; sold out already.
+    make(oatmeal, `${year}-02-05`, { bars_estimate: 12, price_per_bar_cents: 700, finished_on: `${year}-03-20` }),
+    // Counted, no price.
+    make(plain, `${year}-02-20`, { bars: 8 }),
+    // Last year's, still on the shelf: 5 bars at $5.00.
+    make(lavender, `${year - 1}-11-01`, { bars: 5, price_per_bar_cents: 500 }),
+  ])
+  await admin.from('finance_entries').insert({
+    herd_id: herd.id,
+    kind: 'income',
+    category: 'soap_sale',
+    occurred_on: `${year}-03-01`,
+    amount_cents: 3000,
+  })
+
+  await page.goto('/finances')
+  await expect(page.getByRole('heading', { name: 'Soap' })).toBeVisible()
+  await expect(page.getByTestId('soap-made')).toHaveText(`Made in ${year}~$144.0030 bars · 3 makes`)
+  await expect(page.getByTestId('soap-on-hand')).toHaveText('On hand now$85.0023 bars · 3 makes')
+  // Only the sale counts as income.
+  await expect(page.getByText(`Soap sales recorded ${year}$30.00`)).toBeVisible()
+  await expect(page.getByText(`Profit ${year}`).locator('..')).toContainText('$30.00')
+
+  const rows = page.getByRole('listitem').filter({ hasText: / bars? · / })
+  await expect(rows).toHaveText([
+    /^Oatmeal~\$84\.0012 bars · 1 make\$7\.00\/bar$/,
+    /^Lavender\$60\.0010 bars · 1 make\$6\.00\/bar$/,
+    /^PlainNo price8 bars · 1 make$/,
+  ])
+  await expect(
+    page.getByText('~ 1 of 3 makes not counted yet, so their bars are estimated. 1 make has no price.'),
+  ).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Set prices and bars' })).toHaveAttribute('href', '/soap')
+
+  await page.getByRole('tab', { name: 'By month' }).click()
+  await expect(rows).toHaveText([/^February~\$84\.0020 bars · 2 makes$/, /^January\$60\.0010 bars · 1 make$/])
+})
+
+/** A gallon of milk in grams. */
+const GALLON_G = 3901
+const milking = (herdId: string, goatId: string, milked_on: string, milking = 1) => ({
+  herd_id: herdId,
+  goat_id: goatId,
+  milked_on,
+  milking,
+  weight_g: GALLON_G,
+})
+
+test('the milk cost card divides feed and running costs by the gallons milked', async ({ page, owner, herd }) => {
+  const ina = await addGoat(owner, herd.id, { barn_name: 'Ina', sex: 'doe' })
+  // Two years back, so none of it is ever in the last 12 months.
+  const past = year - 2
+  await admin.from('milk_weights').insert([
+    // 10 gallons that year, from January 1.
+    ...[`${past}-01-01`, `${past}-02-10`, `${past}-05-10`, `${past}-08-10`, `${past}-12-31`].flatMap((day) => [
+      milking(herd.id, ina.id, day, 1),
+      milking(herd.id, ina.id, day, 2),
+    ]),
+    // 2 gallons today.
+    milking(herd.id, ina.id, isoDate(), 1),
+    milking(herd.id, ina.id, isoDate(), 2),
+  ])
+  const expense = (category: string, occurred_on: string, amount_cents: number) => ({
+    herd_id: herd.id,
+    kind: 'expense' as const,
+    category,
+    occurred_on,
+    amount_cents,
+  })
+  await admin
+    .from('finance_entries')
+    .insert([
+      expense('feed', `${past}-02-01`, 10000),
+      expense('minerals', `${past}-03-01`, 2000),
+      expense('vet', `${past}-04-01`, 3000),
+      expense('equipment', `${past}-05-01`, 50000),
+      expense('feed', isoDate(), 1800),
+    ])
+
+  await page.goto('/finances')
+  await expect(page.getByRole('heading', { name: 'Milk cost per gallon' })).toBeVisible()
+  await expect(page.getByTestId('milk-feed-cost')).toContainText('$9.00')
+
+  // Soap supplies have their own category and stay out of the milk's cost.
+  await addEntry(page, 'Expense', { category: 'Cheese and soap supplies', amount: '40', what: 'Soap molds' })
+  await expect(page.getByTestId('milk-left-out')).toContainText('Cheese and soap supplies$40.00')
+  await expect(page.getByTestId('milk-running-cost')).toContainText('$9.00')
+
+  await page.getByRole('combobox', { name: 'Year' }).click()
+  await page.getByRole('option', { name: String(past) }).click()
+  await expect(page.getByTestId('milk-gallons')).toHaveText('10 gal')
+  await expect(page.getByTestId('milk-feed-cost')).toContainText('$12.00')
+  await expect(page.getByTestId('milk-running-cost')).toContainText('$15.00')
+  await expect(page.getByRole('list', { name: 'Running costs per gallon' }).getByRole('listitem')).toHaveText([
+    /^Feed\$10\.00\$100\.00 in all$/,
+    /^Vet and medicine\$3\.00\$30\.00 in all$/,
+    /^Minerals and supplements\$2\.00\$20\.00 in all$/,
+  ])
+  await expect(page.getByTestId('milk-left-out')).toHaveText('Not includedEquipment$500.00')
+
+  await page.getByRole('tab', { name: 'Last 12 months' }).click()
+  await expect(page.getByTestId('milk-gallons')).toHaveText('2 gal')
+  await expect(page.getByTestId('milk-feed-cost')).toContainText('$9.00')
+})
+
+test('the milk cost card starts at the first whole month of milk records', async ({ page, owner, herd }) => {
+  const ina = await addGoat(owner, herd.id, { barn_name: 'Ina', sex: 'doe' })
+  const past = year - 2
+  await admin
+    .from('milk_weights')
+    .insert([`${past}-03-15`, `${past}-04-02`, `${past}-05-02`].map((day) => milking(herd.id, ina.id, day)))
+  await admin.from('finance_entries').insert(
+    [`${past}-02-01`, `${past}-04-10`].map((occurred_on) => ({
+      herd_id: herd.id,
+      kind: 'expense' as const,
+      category: 'feed',
+      occurred_on,
+      amount_cents: 1000,
+    })),
+  )
+  await page.goto('/finances')
+  await page.getByRole('combobox', { name: 'Year' }).click()
+  await page.getByRole('option', { name: String(past) }).click()
+  await expect(page.getByText(`Since Apr 1, ${past}`)).toBeVisible()
+  await expect(page.getByTestId('milk-gallons')).toHaveText('2 gal')
+  await expect(page.getByTestId('milk-feed-cost')).toContainText('$5.00')
+
+  await page.getByRole('tab', { name: 'Last 12 months' }).click()
+  await expect(page.getByText('Not enough milk and expenses recorded in the last 12 months')).toBeVisible()
 })
 
 const FEED = 'pX2mQw8LkT0aR4vN1cY7bA'
